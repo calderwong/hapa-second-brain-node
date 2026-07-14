@@ -1,0 +1,33 @@
+{
+  "name": "hapa-second-brain-desktop",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Electron desktop shell for the local-first Hapa Second Brain node.",
+  "license": "MIT",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "desktop": "electron .",
+    "serve": "python3 second_brain.py serve --host 127.0.0.1 --port 8767",
+    "health": "python3 second_brain.py health --deep",
+    "capabilities": "python3 second_brain.py capabilities",
+    "smoke": "python3 second_brain.py smoke --dry-run",
+    "check": "node --check desktop/main.cjs && node --check desktop/preload.cjs && python3 -m py_compile second_brain.py",
+    "build:dir": "electron-builder --mac --dir"
+  },
+  "devDependencies": {
+    "electron": "^42.1.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "world.hapa.second-brain",
+    "productName": "Hapa Second Brain",
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.reference"
+    }
+  }
+}

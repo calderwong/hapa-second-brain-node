@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hapa.avatar-journal-maintenance.output.v1",
+  "title": "Hapa Avatar Journal Maintenance Output",
+  "type": "object",
+  "required": [
+    "journal_entry",
+    "state_patch",
+    "relationship_updates",
+    "memory_ledger_append",
+    "next_turn_context_capsule"
+  ],
+  "properties": {
+    "journal_entry": {
+      "type": "object",
+      "required": ["date_or_sequence_marker", "entry_voice", "private_entry", "public_summary"],
+      "properties": {
+        "date_or_sequence_marker": { "type": "string" },
+        "entry_voice": { "type": "string" },
+        "private_entry": { "type": "string" },
+        "public_summary": { "type": "string" }
+      }
+    },
+    "state_patch": {
+      "type": "object",
+      "required": [
+        "new_facts",
+        "changed_relationships",
+        "changed_resources",
+        "changed_location_state",
+        "new_mysteries",
+        "resolved_mysteries",
+        "promises_made",
+        "promises_broken",
+        "threats_introduced",
+        "callbacks_planted",
+        "player_choices_observed",
+        "npc_emotional_shifts",
+        "canon_risks",
+        "tombstones"
+      ]
+    },
+    "relationship_updates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target", "trust_delta", "tension_delta", "debt_delta", "fear_delta", "loyalty_delta", "reason"],
+        "properties": {
+          "target": { "type": "string" },
+          "trust_delta": { "type": "number" },
+          "tension_delta": { "type": "number" },
+          "debt_delta": { "type": "number" },
+          "fear_delta": { "type": "number" },
+          "loyalty_delta": { "type": "number" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "memory_ledger_append": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["memory_id", "summary", "emotional_weight", "visibility", "confidence", "status"],
+        "properties": {
+          "memory_id": { "type": "string" },
+          "summary": { "type": "string" },
+          "emotional_weight": { "type": "number" },
+          "visibility": { "type": "string", "enum": ["private", "shared", "public"] },
+          "confidence": { "type": "string", "enum": ["hard", "soft", "perspective", "disputed"] },
+          "status": { "type": "string" }
+        }
+      }
+    },
+    "next_turn_context_capsule": { "type": "object" }
+  }
+}

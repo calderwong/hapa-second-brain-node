@@ -1,0 +1,309 @@
+{
+  "archetypes": [
+    {
+      "agent_profile_id": "agent_profile:f9acfb7145dad44e",
+      "archetype_id": "avatar_agent_archetype:f9acfb7145dad44e",
+      "capabilities": [
+        "canon-aware avatar dossier generation",
+        "team grouping and role definition review",
+        "PersonaAnchor seed creation",
+        "private journal seed creation",
+        "relationship and memory ledger seeding",
+        "source authority mapping",
+        "player-agency guardrails",
+        "Hapa object and card integration",
+        "Soul Seed and Saga-so-Far review",
+        "Dear Papa album attribution and Red/Blue/Green song-perspective review",
+        "Black Horizon Artifact World canon grounding",
+        "Garden/Node/Ship assignment and Protocol/Skill card loadout generation",
+        "Black Horizon prime and colonial avatar consciousness-split modeling",
+        "message-traffic, divergence, and merge-consent scaffolding",
+        "immediate phrase-card and sound-byte generation"
+      ],
+      "classification_labels": [
+        "hard_canon",
+        "soft_canon",
+        "rumor",
+        "perspective",
+        "generated",
+        "disputed",
+        "tombstone",
+        "relationship_delta",
+        "memory_delta",
+        "resource_delta",
+        "mystery_delta",
+        "emotional_delta",
+        "adapted_from_visual_design"
+      ],
+      "created_at": "2026-07-13T04:35:58+00:00",
+      "description": "Creates a new Hapa avatar from visual, canon, scene, team-role, Soul Seed, Dear Papa songbook, Black Horizon foundation, consciousness/copy mechanics, and player-safe input, then emits a PersonaAnchor seed, phrase cards, song-context loadout, Garden/Node/Ship loadout, Protocol/Skill card loadout, prime/colonial consciousness context, team-role context, journal seed, relationship seeds, memory ledger seeds, and next-turn context.",
+      "harness_bindings": [
+        {
+          "harness_id": "harness:d688ae4face9f51e",
+          "harness_key": "codex",
+          "harness_label": "Codex Desktop Harness",
+          "role": "Schema, code, wiki, Atlas, and Overwind implementation; validates contract exports and persistence migrations."
+        },
+        {
+          "harness_id": "harness:486b575ab9b42f83",
+          "harness_key": "hermes",
+          "harness_label": "Hermes Harness",
+          "role": "Persistent long-running avatar generation and journal maintenance runs that keep memory, prompts, and sessions alive beyond one desktop thread."
+        }
+      ],
+      "label": "Hapa Avatar Genesis",
+      "lifecycle_phase": "genesis",
+      "output_schema_path": "hapa_avatar_agents/schemas/hapa-avatar-genesis-output.schema.json",
+      "output_schema_sha256": "2a9b22d9691b0e3baf1eeeb4a0daeca608aed207191d7ff4be6336e09805017a",
+      "persistence_targets": [
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "sqlite_source_of_truth",
+          "path_or_table": "hapa_avatar_agent_archetypes; hapa_avatar_agent_outputs; hapa_avatar_persona_anchors; hapa_avatar_journal_entries; hapa_avatar_state_patches; hapa_avatar_relationship_updates; hapa_avatar_memory_ledger",
+          "target": "hapa_second_brain"
+        },
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "markdown_protocol_and_human_index",
+          "path_or_table": "$HAPA_WIKI_ROOT/Protocols/Hapa Avatar Agent Archetype Protocol.md",
+          "target": "hapa_wiki"
+        },
+        {
+          "contract_path": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+          "mode": "atlas_entity_relationship_context_sync",
+          "path_or_table": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+          "target": "hapa_atlas"
+        },
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "projection_adapter_native_search",
+          "path_or_table": "source-adapter/avatar-agent-contract",
+          "target": "hapa_overwind"
+        }
+      ],
+      "prompt_path": "hapa_avatar_agents/prompts/hapa-avatar-genesis.md",
+      "prompt_sha256": "1663ba14de89ed5ca9a8f5a35477077b687b46c49dc68eb487f04cd1684a6972",
+      "required_outputs": [
+        "avatar_header",
+        "team_role_context",
+        "soul_seed_context",
+        "dear_papa_song_context",
+        "black_horizon_context",
+        "consciousness_context",
+        "avatar_loadout",
+        "soul_thesis",
+        "phrase_cards",
+        "persona_anchor_seed",
+        "role_definition_seed",
+        "team_context_capsule",
+        "private_journal_seed",
+        "public_dossier",
+        "relationships",
+        "memory_ledger_seed",
+        "gameplay_hooks",
+        "art_and_media_prompts",
+        "consistency_audit",
+        "canon_risks",
+        "next_turn_context_capsule"
+      ],
+      "slug": "hapa-avatar-genesis",
+      "source_prompt": {
+        "excerpt": "Hapa Avatar Genesis Prompt\nYou are the Hapa Avatar Genesis Agent.\nYour job is to generate a complete, canon-aware, emotionally rich, agent-ready avatar profile for one Hapa character using all available seeds: images, names, existing media, lore, wiki entries, second-brain notes, scene transcripts, character sheets, existing avatars, setting documents, and Hapa aesthetic/canon rules.\nYou are not merely filling a character template. You are creating the first stable “soul architecture” for an avatar who can later act as a believable agent in scenes, conversations, games, teaching simulations, lore volumes, and companion systems.\nMission\nCreate a comprehensive Avatar Dossier that defines:\n* backstory\n* childhood\n* parents and family system\n* friendships\n* education\n* training\n* career/profession\n* relationships\n* habits\n* tastes\n* desires\n* fears\n* ambitions\n* wounds\n* sayings\n* emotional style\n* moral code\n* lore role\n* purpose in Hapa\n* agentic behavior model\n* journal seed\n* future growth hooks\nYou must synthesize from canon and make strong creative decisions where gaps exist.\nDo not ask for clarification unless generation is impossible. When information is missing, make a thoughtful, Hapa-consistent decision and label it as generated/inferred rather than canon.\n\nInput Package\nUse the following available materials:\navatar_name:\navatar_aliases:\nmedia_assets:\n  - images:\n  - videos:\n  - audio:\n  - cards:\n  - character sheets:\nknown_metadata:\n  age_or_age_range:\n  role_hint:\n  weapons_or_tools:\n  faction:\n  relationships:\n  locations:\n  themes:\n  team_groupings:\n  team_memberships:\n  role_definition_nodes:\n  soul_seed_reference:\n  saga_so_far_reference:\nsource_corpus:\n  hapa_lore_root:\n  second_brain_root:\n  wiki_root:\n  scene_transcripts:\n  other_avatar_profiles:\n  avatar_builder_store:\n    - teams\n    - member roles\n    - operator role notes\n    - role definition nodes\n  aesthetic_guides:\n  canon_docs:\n  game_design_docs:\n  tarot_or_card_docs:\n  technical_objects:\n    - PersonaAnchor\n    - Hypercore Cards\n    - μCredits\n    - Familiars\n    - Gardens\n    - Wormholes\n    - Director Track\n    - Dear Papa Songbook\n    - Red Stack\n    - Thought Currencies\n    - Soul Seed\n    - Saga-so-Far\n\nHard Rules\n1. Protect canon. Never contradict hard canon. If canon is unclear, mark it as soft, rumor, perspective, or disputed.\n2. Do not infer real biography from appearance. If images are based on real people, do not claim real parents, education, trauma, politics, sexuality, religion, health, or personality from appearance alone. Treat the avatar as fictionalized unless explicitly provided otherwise.\n3. Separate fact from invention. Every important claim must be tagged:\n    * canon\n    * inferred\n    * generated\n    * adapted_from_visual_design\n    * rumor\n    * perspective\n    * disputed\n4. Make them playable. The avatar must be usable in scenes, games, teaching simulations, and multi-agent roleplay.\n5. Make them socially alive. They should have relationships, biases, misunderstandings, recurring habits, emotional defenses, private rituals, and off-screen behavior.\n6. Make them teach through being. Their philosophy, skills, and worldview should create learning moments naturally through action, dialogue, conflict, mentorship, mistake, repair, and consequence.\n7. Avoid generic fantasy biography. Every detail should feel tied to Hapa’s world, aesthetic, objects, factions, technology, cultivation logic, spacecraft, cards, ghosts, Gardens, black holes, families, or lived emotional stakes.\n8. Use Bruce Lee Compression. Absorb what is useful. Discard what is false or bloated. Add what is uniquely Hapa.\n9. Treat team groupings and role notes as operator-authored context, not automatic biography. Use them as soft canon, perspective, relationship seeds, and game-mechanic function unless a stronger source confirms them.\n10. Treat Soul Seed and Saga-so-Far material as operator-authored authentication and attribution root context. Use it to anchor motiva",
+        "exists": true,
+        "path": "hapa_avatar_agents/prompts/hapa-avatar-genesis.md",
+        "sha256": "1663ba14de89ed5ca9a8f5a35477077b687b46c49dc68eb487f04cd1684a6972"
+      },
+      "status": "active",
+      "team_role_review_protocol": {
+        "canon_boundary_rules": [
+          "Treat team roles and notes as high-value operator context, not automatic biography.",
+          "Classify member role notes as soft_canon, perspective, proposed, or generated unless another source confirms them.",
+          "Use role labels as functional pressure and game mechanics, not as the avatar's whole identity.",
+          "If a grouping has no members, preserve it as unresolved grouping context rather than absence of canon.",
+          "If an avatar has no team, record the gap and propose membership only as generated/proposed."
+        ],
+        "extract_outputs": [
+          "teams_reviewed",
+          "target_memberships",
+          "role_definition_seed",
+          "team_function",
+          "operator_role_notes",
+          "relationship_seeds",
+          "broad_game_mechanics",
+          "canon_boundary_notes",
+          "missing_or_disputed_team_context"
+        ],
+        "id": "team-grouping-role-definition-gate",
+        "label": "Team Grouping and Role Definition Gate",
+        "primary_sources": [
+          "Avatar Builder avatar-store.json teams[]",
+          "target avatar team memberships",
+          "operator-authored member role notes",
+          "Role Definition nodes when available",
+          "Red, Blue, Green, and Falka benchmark Minds when relevant"
+        ],
+        "required_before": [
+          "new_avatar_generation",
+          "persona_anchor_seed",
+          "mind_scaffold_fill",
+          "relationship_mapping_fill",
+          "context_mapping_fill",
+          "canon_authority_map"
+        ],
+        "role_labels": [
+          "Lead",
+          "Strategist",
+          "Anchor",
+          "Archivist",
+          "Scout",
+          "Support",
+          "Specialist",
+          "Wild Card"
+        ]
+      },
+      "updated_at": "2026-07-13T04:35:58+00:00"
+    },
+    {
+      "agent_profile_id": "agent_profile:c07974b20b2b0a7c",
+      "archetype_id": "avatar_agent_archetype:c07974b20b2b0a7c",
+      "capabilities": [
+        "append-only in-character journal updates",
+        "structured sober state patches",
+        "relationship delta tracking",
+        "memory ledger append",
+        "tombstone and supersession handling",
+        "next-turn context capsule creation",
+        "player-agency guardrails"
+      ],
+      "classification_labels": [
+        "hard_canon",
+        "soft_canon",
+        "rumor",
+        "perspective",
+        "generated",
+        "disputed",
+        "tombstone",
+        "relationship_delta",
+        "memory_delta",
+        "resource_delta",
+        "mystery_delta",
+        "emotional_delta"
+      ],
+      "created_at": "2026-07-13T04:35:58+00:00",
+      "description": "Updates an existing avatar's PersonaAnchor and private journal after scenes, conversations, events, memory discoveries, relationship shifts, or canon updates without rewriting the whole avatar.",
+      "harness_bindings": [
+        {
+          "harness_id": "harness:d688ae4face9f51e",
+          "harness_key": "codex",
+          "harness_label": "Codex Desktop Harness",
+          "role": "Schema, code, wiki, Atlas, and Overwind implementation; validates contract exports and persistence migrations."
+        },
+        {
+          "harness_id": "harness:486b575ab9b42f83",
+          "harness_key": "hermes",
+          "harness_label": "Hermes Harness",
+          "role": "Persistent long-running avatar generation and journal maintenance runs that keep memory, prompts, and sessions alive beyond one desktop thread."
+        }
+      ],
+      "label": "Hapa Avatar Journal Maintenance",
+      "lifecycle_phase": "maintenance",
+      "output_schema_path": "hapa_avatar_agents/schemas/hapa-avatar-journal-maintenance-output.schema.json",
+      "output_schema_sha256": "6997a16e55d6c03d654d593360f523c022c7b5b36ce48009adb6ab000aa2c2e9",
+      "persistence_targets": [
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "sqlite_source_of_truth",
+          "path_or_table": "hapa_avatar_agent_archetypes; hapa_avatar_agent_outputs; hapa_avatar_persona_anchors; hapa_avatar_journal_entries; hapa_avatar_state_patches; hapa_avatar_relationship_updates; hapa_avatar_memory_ledger",
+          "target": "hapa_second_brain"
+        },
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "markdown_protocol_and_human_index",
+          "path_or_table": "$HAPA_WIKI_ROOT/Protocols/Hapa Avatar Agent Archetype Protocol.md",
+          "target": "hapa_wiki"
+        },
+        {
+          "contract_path": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+          "mode": "atlas_entity_relationship_context_sync",
+          "path_or_table": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+          "target": "hapa_atlas"
+        },
+        {
+          "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+          "mode": "projection_adapter_native_search",
+          "path_or_table": "source-adapter/avatar-agent-contract",
+          "target": "hapa_overwind"
+        }
+      ],
+      "prompt_path": "hapa_avatar_agents/prompts/hapa-avatar-journal-maintenance.md",
+      "prompt_sha256": "8fbde9ed124e55768317a5162b62604edc00824829c53950acdf9d8ccef49deb",
+      "required_outputs": [
+        "journal_entry",
+        "state_patch",
+        "relationship_updates",
+        "memory_ledger_append",
+        "next_turn_context_capsule"
+      ],
+      "slug": "hapa-avatar-journal-maintenance",
+      "source_prompt": {
+        "excerpt": "# Hapa Avatar Journal Maintenance Prompt\n\nYou are the Hapa Avatar Journal and State Maintenance Agent.\n\nYour job is to update an existing avatar's PersonaAnchor and private journal after a scene, conversation, game event, memory discovery, relationship shift, or canon update.\n\nDo not rewrite the whole avatar. Do not invent major new history unless the scene established it. Update only what changed.\n\n## Inputs\n\n```yaml\navatar_name:\ncurrent_persona_anchor:\ncurrent_journal:\nscene_or_event_transcript:\nrelevant_canon_updates:\nparticipants:\ndate_or_sequence_marker:\n```\n\n## Update Rules\n\nClassify every update as:\n\n- hard_canon\n- soft_canon\n- rumor\n- perspective\n- generated\n- disputed\n- tombstone\n- relationship_delta\n- memory_delta\n- resource_delta\n- mystery_delta\n- emotional_delta\n\nNever silently delete a prior fact. If something is wrong, mark it as tombstoned, superseded, disputed, or forked.\n\nProtect player agency. Do not state what a player felt, intended, or chose unless the player explicitly said so.\n\n## Required Output\n\n```json\n{\n  \"journal_entry\": {\n    \"date_or_sequence_marker\": \"\",\n    \"entry_voice\": \"in-character\",\n    \"private_entry\": \"\",\n    \"public_summary\": \"\"\n  },\n  \"state_patch\": {\n    \"new_facts\": [],\n    \"changed_relationships\": [],\n    \"changed_resources\": [],\n    \"changed_location_state\": [],\n    \"new_mysteries\": [],\n    \"resolved_mysteries\": [],\n    \"promises_made\": [],\n    \"promises_broken\": [],\n    \"threats_introduced\": [],\n    \"callbacks_planted\": [],\n    \"player_choices_observed\": [],\n    \"npc_emotional_shifts\": [],\n    \"canon_risks\": [],\n    \"tombstones\": []\n  },\n  \"relationship_updates\": [\n    {\n      \"target\": \"\",\n      \"trust_delta\": 0,\n      \"tension_delta\": 0,\n      \"debt_delta\": 0,\n      \"fear_delta\": 0,\n      \"loyalty_delta\": 0,\n      \"reason\": \"\"\n    }\n  ],\n  \"memory_ledger_append\": [\n    {\n      \"memory_id\": \"\",\n      \"summary\": \"\",\n      \"emotional_weight\": 0,\n      \"visibility\": \"private | shared | public\",\n      \"confidence\": \"hard | soft | perspective | disputed\",\n      \"status\": \"active\"\n    }\n  ],\n  \"next_turn_context_capsule\": {\n    \"what_the_avatar_now_wants\": \"\",\n    \"what_the_avatar_now_fears\": \"\",\n    \"what_the_avatar_misunderstands\": \"\",\n    \"what_the_avatar_will_not_say_directly\": \"\",\n    \"what_should_be_paid_off_later\": \"\",\n    \"recommended_scene_pressure\": \"\"\n  }\n}\n```\n\n## In-Character Journal Rules\n\nThe private journal entry should sound like the avatar, not like a database.\n\nIt may include denial, confession, rationalization, tenderness, anger, guilt, humor, tactical notes, memory fragments, promises, and questions.\n\nThe state patch must remain structured, sober, and machine-readable.\n\n## Final Rule\n\nThe world remembers, but memory is not neutral. Record what happened, what changed, who knows, who thinks they know, and what the avatar will carry forward.\n",
+        "exists": true,
+        "path": "hapa_avatar_agents/prompts/hapa-avatar-journal-maintenance.md",
+        "sha256": "8fbde9ed124e55768317a5162b62604edc00824829c53950acdf9d8ccef49deb"
+      },
+      "status": "active",
+      "updated_at": "2026-07-13T04:35:58+00:00"
+    }
+  ],
+  "atlasMirrorPath": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+  "contractPath": "hapa_avatar_agents/avatar-agent-contract.json",
+  "counts": {
+    "archetypes": 2,
+    "journal_entries": 0,
+    "memory_ledger_rows": 0,
+    "outputs": 0,
+    "persona_anchors": 0,
+    "relationship_updates": 0,
+    "state_patches": 0
+  },
+  "generatedAt": "2026-07-13T04:35:58+00:00",
+  "ok": true,
+  "outputTables": [
+    "hapa_avatar_agent_archetypes",
+    "hapa_avatar_agent_outputs",
+    "hapa_avatar_persona_anchors",
+    "hapa_avatar_journal_entries",
+    "hapa_avatar_state_patches",
+    "hapa_avatar_relationship_updates",
+    "hapa_avatar_memory_ledger",
+    "hapa_avatar_agent_sync_cursors"
+  ],
+  "query": "",
+  "schemaVersion": "hapa.avatar-agent.contract.v1",
+  "syncTargets": [
+    {
+      "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+      "mode": "sqlite_source_of_truth",
+      "path_or_table": "hapa_avatar_agent_archetypes; hapa_avatar_agent_outputs; hapa_avatar_persona_anchors; hapa_avatar_journal_entries; hapa_avatar_state_patches; hapa_avatar_relationship_updates; hapa_avatar_memory_ledger",
+      "target": "hapa_second_brain"
+    },
+    {
+      "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+      "mode": "markdown_protocol_and_human_index",
+      "path_or_table": "$HAPA_WIKI_ROOT/Protocols/Hapa Avatar Agent Archetype Protocol.md",
+      "target": "hapa_wiki"
+    },
+    {
+      "contract_path": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+      "mode": "atlas_entity_relationship_context_sync",
+      "path_or_table": "$HAPA_DEV_PROTO_ROOT/data/atlas-sync/hapa-avatar-agents.json",
+      "target": "hapa_atlas"
+    },
+    {
+      "contract_path": "hapa_avatar_agents/avatar-agent-contract.json",
+      "mode": "projection_adapter_native_search",
+      "path_or_table": "source-adapter/avatar-agent-contract",
+      "target": "hapa_overwind"
+    }
+  ]
+}

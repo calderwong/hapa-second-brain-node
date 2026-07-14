@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hapa.avatar-agent.archetype.v1",
+  "title": "Hapa Avatar Agent Archetype",
+  "type": "object",
+  "required": [
+    "archetype_id",
+    "slug",
+    "label",
+    "lifecycle_phase",
+    "prompt_path",
+    "output_schema_path",
+    "harness_bindings",
+    "persistence_targets"
+  ],
+  "properties": {
+    "archetype_id": { "type": "string" },
+    "slug": { "type": "string" },
+    "label": { "type": "string" },
+    "description": { "type": "string" },
+    "lifecycle_phase": {
+      "type": "string",
+      "enum": ["genesis", "maintenance", "review", "retired"]
+    },
+    "agent_profile_id": { "type": "string" },
+    "prompt_path": { "type": "string" },
+    "prompt_sha256": { "type": "string" },
+    "output_schema_path": { "type": "string" },
+    "output_schema_sha256": { "type": "string" },
+    "harness_bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["harness_key", "harness_label"],
+        "properties": {
+          "harness_key": { "type": "string" },
+          "harness_id": { "type": "string" },
+          "harness_label": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "persistence_targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target", "mode"],
+        "properties": {
+          "target": { "type": "string" },
+          "mode": { "type": "string" },
+          "path_or_table": { "type": "string" }
+        }
+      }
+    },
+    "required_outputs": { "type": "array", "items": { "type": "string" } },
+    "classification_labels": { "type": "array", "items": { "type": "string" } }
+  }
+}

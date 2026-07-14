@@ -1,0 +1,61 @@
+# AGENTS.md
+
+## Node Role
+
+`hapa_second_brain` is the local-first memory, retrieval, provenance, and Hapa ecosystem context node. It owns the SQLite Second Brain database, the operator web UI, the Python CLI/API server, and the Electron desktop shell that launches the same server locally.
+
+## Source Of Truth
+
+- `second_brain.py` - canonical API, CLI, schema, import, sync, protocol, and smoke logic.
+- `hapa-node.json` - source-safe node identity, interfaces, environment variables, and publication boundary.
+- `docs/DATA_BOUNDARY.md` - source/data split and vault migration gate.
+- `hapa_second_brain.db` - live local database. Treat it as durable private state, not source code.
+- `public/` - static operator UI loaded by both browser and Electron.
+- `wiki_articles/` - generated and curated Second Brain articles surfaced through `/api/articles`.
+- `README.md` - human quickstart and API examples.
+- `docs/HAPA_PROTOCOL_PARITY.md` - current protocol-standard parity matrix.
+- `docs/API.md` - loopback HTTP contract.
+- `docs/CLI.md` - scriptable command contract.
+- `desktop/main.cjs` and `desktop/preload.cjs` - Electron desktop wrapper.
+
+## Safe Edit Boundaries
+
+- Prefer additive changes to protocol surfaces, payloads, and docs before reshaping the monolithic app.
+- Do not delete or rebuild `hapa_second_brain.db` unless the user explicitly asks for a rebuild.
+- Keep the server bound to `127.0.0.1` by default. Do not expose private Second Brain data on a public interface.
+- Keep secrets out of frontend state, docs, examples, and smoke output.
+- Keep DBs, WAL/SHM files, `wiki_articles/`, `lora_training/`, `tmp/`, and generated media out of public source. The runtime supports `HAPA_SECOND_BRAIN_DB`, `HAPA_SECOND_BRAIN_DATA_ROOT`, `HAPA_SECOND_BRAIN_ARTICLE_ROOT`, and `HAPA_SECOND_BRAIN_LORA_ROOT` for vault-backed data roots.
+- For query/write features, preserve provenance fields, source IDs, actor IDs, run IDs, and explicit status/error payloads.
+- Use `--dry-run` for validation commands where practical. Live sync/import commands may write many rows.
+
+## Verification Gates
+
+Run the fast local gates after code changes:
+
+```bash
+npm run check
+python3 second_brain.py health --deep
+python3 second_brain.py capabilities
+python3 second_brain.py smoke --dry-run
+```
+
+For desktop changes, also launch:
+
+```bash
+npm start
+```
+
+## Hapa Protocol Expectations
+
+- Health is available at `/health`, `/api/health`, and `python3 second_brain.py health`.
+- Capabilities are available at `/capabilities`, `/api/capabilities`, and `python3 second_brain.py capabilities`.
+- Smoke output uses `ok`, `run_id`, `steps_results[]`, `tasks[]`, `downloads[]`, `duration_seconds`, `error`, and `provenance`.
+- Human UI and agent API/CLI surfaces should remain equivalent for core retrieval, provenance, node capability, sync, media queue, and LoRA workflows.
+- Important new flows should refresh the wiki/Second Brain protocol articles and record lineage through agent notes, sharpening feedback, or timeline events.
+
+## Completion Commit Protocol
+
+- Finish every implementation pass with the relevant safe verification gates.
+- Review the diff and keep databases, tokens, generated articles, raw evidence, manifests, and unrelated operator data out of Git.
+- Commit completed work before handoff unless the user explicitly asks for an uncommitted draft.
+- Use the repository's configured identity; never change global Git identity as part of a task.

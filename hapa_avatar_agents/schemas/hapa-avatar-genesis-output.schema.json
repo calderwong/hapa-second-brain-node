@@ -1,0 +1,896 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hapa.avatar-genesis.output.v1",
+  "title": "Hapa Avatar Genesis Output",
+  "type": "object",
+  "required": [
+    "avatar_header",
+    "soul_seed_context",
+    "dear_papa_song_context",
+    "black_horizon_context",
+    "consciousness_context",
+    "avatar_loadout",
+    "team_role_context",
+    "soul_thesis",
+    "public_concept",
+    "private_truth",
+    "life_history",
+    "phrase_cards",
+    "persona_anchor_seed",
+    "consistency_audit"
+  ],
+  "properties": {
+    "avatar_header": {
+      "type": "object"
+    },
+    "source_findings": {
+      "type": "object"
+    },
+    "canon_authority_map": {
+      "type": "object"
+    },
+    "soul_seed_context": {
+      "type": "object",
+      "required": [
+        "soul_seed_cards_reviewed",
+        "avatar_attachment",
+        "root_themes",
+        "avatar_projection_lane",
+        "attribution_and_authentication_requirements",
+        "canon_boundary_notes"
+      ],
+      "properties": {
+        "soul_seed_cards_reviewed": {
+          "type": "array"
+        },
+        "saga_cards_reviewed": {
+          "type": "array"
+        },
+        "epic_cards_reviewed": {
+          "type": "array"
+        },
+        "avatar_attachment": {
+          "type": "object"
+        },
+        "root_themes": {
+          "type": "array"
+        },
+        "avatar_projection_lane": {
+          "type": "string"
+        },
+        "inherited_motivations": {
+          "type": "array"
+        },
+        "inherited_constraints": {
+          "type": "array"
+        },
+        "fantasy_overlay_rules": {
+          "type": "array"
+        },
+        "real_technical_overlay_rules": {
+          "type": "array"
+        },
+        "attribution_and_authentication_requirements": {
+          "type": "array"
+        },
+        "canon_boundary_notes": {
+          "type": "array"
+        },
+        "required_citations": {
+          "type": "array"
+        },
+        "missing_or_disputed_seed_context": {
+          "type": "array"
+        }
+      }
+    },
+    "dear_papa_song_context": {
+      "type": "object",
+      "required": [
+        "album_id",
+        "album_title",
+        "author",
+        "authorship_rule",
+        "lore_status",
+        "song_cards_reviewed",
+        "selected_song_cards",
+        "performance_perspective",
+        "lyric_attribution_requirements",
+        "canon_boundary_notes"
+      ],
+      "properties": {
+        "album_id": {
+          "type": "string"
+        },
+        "album_title": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string",
+          "const": "Calder"
+        },
+        "authorship_rule": {
+          "type": "string"
+        },
+        "lore_status": {
+          "type": "string"
+        },
+        "source_anchors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "song_cards_reviewed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "selected_song_cards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dear_papa_song_choice"
+          }
+        },
+        "performance_perspective": {
+          "$ref": "#/$defs/dear_papa_performance_perspective"
+        },
+        "relationship_prompts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "lyric_attribution_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canon_boundary_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missing_or_disputed_song_context": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "black_horizon_context": {
+      "type": "object",
+      "required": [
+        "foundation_cards_reviewed",
+        "source_anchors",
+        "canon_status",
+        "setting_regions",
+        "time_dilation_loop",
+        "garden_node_mapping_rules",
+        "team_doctrine",
+        "canon_boundary_notes"
+      ],
+      "properties": {
+        "foundation_cards_reviewed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source_anchors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canon_status": {
+          "type": "string"
+        },
+        "setting_regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "time_dilation_loop": {
+          "type": "string"
+        },
+        "garden_node_mapping_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "proto_fleet_copy_loop": {
+          "type": "string"
+        },
+        "artifact_world_arena_loop": {
+          "type": "string"
+        },
+        "earth_operator_loop": {
+          "type": "string"
+        },
+        "team_doctrine": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canon_boundary_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "consciousness_context": {
+      "type": "object",
+      "required": [
+        "mechanic_cards_reviewed",
+        "source_anchors",
+        "canon_status",
+        "prime_avatar",
+        "colonial_copy_model",
+        "proto_fleet_copy_wave",
+        "message_traffic_control",
+        "identity_continuity_rules",
+        "divergence_vectors",
+        "reconciliation_questions",
+        "canon_boundary_notes"
+      ],
+      "properties": {
+        "mechanic_cards_reviewed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source_anchors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canon_status": {
+          "type": "string"
+        },
+        "prime_avatar": {
+          "type": "object",
+          "required": [
+            "avatar_id",
+            "avatar_name",
+            "horizon_role",
+            "garden_station",
+            "node_id",
+            "ship_name",
+            "traffic_control_duties",
+            "identity_continuity_rule"
+          ],
+          "properties": {
+            "avatar_id": {
+              "type": "string"
+            },
+            "avatar_name": {
+              "type": "string"
+            },
+            "horizon_role": {
+              "type": "string"
+            },
+            "garden_station": {
+              "type": "string"
+            },
+            "node_id": {
+              "type": "string"
+            },
+            "ship_name": {
+              "type": "string"
+            },
+            "traffic_control_duties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "identity_continuity_rule": {
+              "type": "string"
+            }
+          }
+        },
+        "colonial_copy_model": {
+          "type": "object",
+          "required": [
+            "identity_relation",
+            "memory_rights",
+            "persona_rights",
+            "merge_consent_rule"
+          ],
+          "properties": {
+            "identity_relation": {
+              "type": "string"
+            },
+            "memory_rights": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "persona_rights": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "merge_consent_rule": {
+              "type": "string"
+            }
+          }
+        },
+        "proto_fleet_copy_wave": {
+          "type": "object"
+        },
+        "message_traffic_control": {
+          "type": "object",
+          "required": [
+            "controller_role",
+            "allowed_messages",
+            "blocked_messages",
+            "routing_rules",
+            "reconciliation_loop"
+          ],
+          "properties": {
+            "controller_role": {
+              "type": "string"
+            },
+            "allowed_messages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "blocked_messages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "routing_rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reconciliation_loop": {
+              "type": "string"
+            }
+          }
+        },
+        "identity_continuity_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "divergence_vectors": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "colonial_avatar_seeds": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "reconciliation_questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gameplay_hooks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canon_boundary_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "avatar_loadout": {
+      "type": "object",
+      "required": [
+        "primary_team",
+        "garden_node_assignment",
+        "ship_crew_assignment",
+        "protocol_card_loadout",
+        "skill_card_loadout",
+        "placement_backstory_seed"
+      ],
+      "properties": {
+        "primary_team": {
+          "type": "object",
+          "required": [
+            "team_id",
+            "team_title",
+            "role",
+            "doctrine"
+          ],
+          "properties": {
+            "team_id": {
+              "type": "string"
+            },
+            "team_title": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            },
+            "doctrine": {
+              "type": "string"
+            }
+          }
+        },
+        "garden_node_assignment": {
+          "type": "object",
+          "required": [
+            "garden_id",
+            "garden_name",
+            "garden_function",
+            "node_id",
+            "node_name",
+            "ship_name",
+            "ship_class",
+            "responsibilities"
+          ],
+          "properties": {
+            "garden_id": {
+              "type": "string"
+            },
+            "garden_name": {
+              "type": "string"
+            },
+            "garden_function": {
+              "type": "string"
+            },
+            "node_id": {
+              "type": "string"
+            },
+            "node_name": {
+              "type": "string"
+            },
+            "ship_name": {
+              "type": "string"
+            },
+            "ship_class": {
+              "type": "string"
+            },
+            "orbit_band": {
+              "type": "string"
+            },
+            "produces": {
+              "type": "array"
+            },
+            "functions": {
+              "type": "array"
+            },
+            "responsibilities": {
+              "type": "array"
+            }
+          }
+        },
+        "ship_crew_assignment": {
+          "type": "object"
+        },
+        "protocol_card_loadout": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/loadout_card"
+          }
+        },
+        "skill_card_loadout": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/loadout_card"
+          }
+        },
+        "placement_backstory_seed": {
+          "type": "object",
+          "required": [
+            "prompt",
+            "how_they_got_there",
+            "why_they_accepted",
+            "unresolved_conflict",
+            "growth_hook"
+          ],
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "how_they_got_there": {
+              "type": "string"
+            },
+            "why_they_accepted": {
+              "type": "string"
+            },
+            "unresolved_conflict": {
+              "type": "string"
+            },
+            "growth_hook": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "team_role_context": {
+      "type": "object",
+      "required": [
+        "teams_reviewed",
+        "target_memberships",
+        "role_definition_seed",
+        "canon_boundary_notes"
+      ],
+      "properties": {
+        "teams_reviewed": {
+          "type": "array"
+        },
+        "target_memberships": {
+          "type": "array"
+        },
+        "role_definition_seed": {
+          "type": "object"
+        },
+        "team_function": {
+          "type": "string"
+        },
+        "operator_role_notes": {
+          "type": "array"
+        },
+        "relationship_seeds": {
+          "type": "array"
+        },
+        "broad_game_mechanics": {
+          "type": "array"
+        },
+        "canon_boundary_notes": {
+          "type": "array"
+        },
+        "missing_or_disputed_team_context": {
+          "type": "array"
+        }
+      }
+    },
+    "soul_thesis": {
+      "type": "string"
+    },
+    "public_concept": {
+      "type": "object"
+    },
+    "private_truth": {
+      "type": "object"
+    },
+    "life_history": {
+      "type": "object"
+    },
+    "family_system": {
+      "type": "object"
+    },
+    "relationships": {
+      "type": "object"
+    },
+    "skills_and_profession": {
+      "type": "object"
+    },
+    "psychology_and_emotional_model": {
+      "type": "object"
+    },
+    "daily_life": {
+      "type": "object"
+    },
+    "voice_and_dialogue_model": {
+      "type": "object"
+    },
+    "phrase_cards": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "phrase",
+          "primary_use",
+          "trigger",
+          "tone",
+          "card_role",
+          "identity_signal",
+          "lore_grounding",
+          "usage_notes",
+          "mechanic",
+          "attribution"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phrase": {
+            "type": "string"
+          },
+          "primary_use": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "card_role": {
+            "type": "string"
+          },
+          "identity_signal": {
+            "type": "string"
+          },
+          "lore_grounding": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usage_notes": {
+            "type": "string"
+          },
+          "mechanic": {
+            "type": "object",
+            "required": [
+              "cost",
+              "effect"
+            ],
+            "properties": {
+              "cost": {
+                "type": "string"
+              },
+              "effect": {
+                "type": "string"
+              },
+              "combo": {
+                "type": "string"
+              }
+            }
+          },
+          "attribution": {
+            "type": "object",
+            "required": [
+              "source",
+              "confidence"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "relationships_to_existing_canon": {
+      "type": "object"
+    },
+    "purpose_in_hapa": {
+      "type": "object"
+    },
+    "hapa_object_integration": {
+      "type": "object"
+    },
+    "secrets_and_revelation_design": {
+      "type": "object"
+    },
+    "scene_seeds": {
+      "type": "array"
+    },
+    "journal_seed": {
+      "type": "object"
+    },
+    "agent_behavior": {
+      "type": "object"
+    },
+    "persona_anchor_seed": {
+      "type": "object",
+      "required": [
+        "anchorId",
+        "version",
+        "identity",
+        "desireEngine",
+        "voiceModel"
+      ],
+      "properties": {
+        "anchorId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "identity": {
+          "type": "object"
+        },
+        "desireEngine": {
+          "type": "object"
+        },
+        "voiceModel": {
+          "type": "object"
+        },
+        "relationshipWeb": {
+          "type": "array"
+        },
+        "teamRoleMap": {
+          "type": "array"
+        },
+        "memoryLedger": {
+          "type": "array"
+        },
+        "secretVaultIndex": {
+          "type": "array"
+        },
+        "narrativeThreads": {
+          "type": "array"
+        },
+        "journalSeed": {
+          "type": "object"
+        },
+        "canonConfidence": {
+          "type": "object"
+        }
+      }
+    },
+    "consistency_audit": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "dear_papa_performance_perspective": {
+      "type": "object",
+      "required": [
+        "team_color",
+        "avatar_id",
+        "avatar_name",
+        "voice_function"
+      ],
+      "properties": {
+        "team_color": {
+          "type": "string"
+        },
+        "team_id": {
+          "type": "string"
+        },
+        "avatar_id": {
+          "type": "string"
+        },
+        "avatar_name": {
+          "type": "string"
+        },
+        "voice_function": {
+          "type": "string"
+        },
+        "relationship_focus": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dear_papa_song_choice": {
+      "type": "object",
+      "required": [
+        "id",
+        "song_id",
+        "title",
+        "author",
+        "perspective",
+        "why_selected",
+        "genesis_instruction",
+        "communication_use"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "song_id": {
+          "type": "string"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string",
+          "const": "Calder"
+        },
+        "perspective": {
+          "$ref": "#/$defs/dear_papa_performance_perspective"
+        },
+        "why_selected": {
+          "type": "string"
+        },
+        "genesis_instruction": {
+          "type": "string"
+        },
+        "communication_use": {
+          "type": "string"
+        },
+        "lyrics_sha256": {
+          "type": "string"
+        },
+        "source_path": {
+          "type": "string"
+        }
+      }
+    },
+    "loadout_card": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "role",
+        "learning_thing",
+        "mechanic",
+        "why_chosen",
+        "allowed_uses",
+        "limits"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "learning_thing": {
+          "type": "string"
+        },
+        "mechanic": {
+          "type": "string"
+        },
+        "why_chosen": {
+          "type": "string"
+        },
+        "allowed_uses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

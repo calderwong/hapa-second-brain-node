@@ -1,0 +1,38 @@
+# Hapa Second Brain private runtime state
+.DS_Store
+.node_token
+.env
+.env.*
+!.env.example
+
+# Durable local databases and sidecars
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+
+# Generated/local memory artifacts
+second_brain_manifest.json
+wiki_articles/
+lora_training/
+tmp/
+
+# Dependencies and build output
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+graphify-out/
+dist/
+build/
+out/
+release/
+coverage/
+*.log
+
+# Generated UI/media exports
+public/generated/

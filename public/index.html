@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hapa Second Brain</title>
+    <link rel="stylesheet" href="/hapa-neon.css?v=20260609-tokens-v1" />
+    <link rel="stylesheet" href="/hapa-transitions.css?v=20260609-tokens-v1" />
+    <link rel="stylesheet" href="/styles.css?v=20260609-motion-verbs-v1" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">LOCAL KNOWLEDGE NODE</p>
+          <h1>Hapa Second Brain</h1>
+        </div>
+        <div class="status-strip" id="statsStrip">
+          <span class="status-dot"></span>
+          <span>Booting index</span>
+        </div>
+      </header>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <label for="queryInput">Context Query</label>
+          <div class="search-row">
+            <input id="queryInput" type="search" placeholder="AI agents, fantasy, geopolitics..." />
+            <button id="runSearch" aria-label="Run context query">Search</button>
+          </div>
+          <details class="advanced-controls">
+            <summary>Protocol + filters</summary>
+            <div class="control-grid">
+              <label for="agentNameInput">Agent
+                <input id="agentNameInput" type="text" value="codex_ui" />
+              </label>
+              <label for="userNameInput">User
+                <input id="userNameInput" type="text" value="calder" />
+              </label>
+              <label for="purposeInput">Reason
+                <input id="purposeInput" type="text" placeholder="Why is this datastore being accessed?" />
+              </label>
+              <label for="objectiveInput">Objective
+                <input id="objectiveInput" type="text" placeholder="What should this query help accomplish?" />
+              </label>
+              <label for="hapaPriorityInput">Hapa Priority
+                <input id="hapaPriorityInput" type="text" placeholder="Optional priority, artifact, node, or project" />
+              </label>
+              <label for="searchMode">Mode
+                <select id="searchMode">
+                  <option value="hybrid">Hybrid</option>
+                  <option value="keyword">Keyword</option>
+                  <option value="semantic">Semantic</option>
+                  <option value="graph">Graph</option>
+                </select>
+              </label>
+              <label for="contextMediumFilter">Medium
+                <select id="contextMediumFilter">
+                  <option value="">All</option>
+                  <option value="video">Video</option>
+                  <option value="reading">Reading</option>
+                  <option value="listening">Listening</option>
+                  <option value="watch">Watch</option>
+                  <option value="music">Music</option>
+                  <option value="playlist">Playlists</option>
+                  <option value="wiki">Wiki</option>
+                  <option value="artifact">Artifacts</option>
+                  <option value="card">Cards</option>
+                  <option value="dependency">Dependencies</option>
+                </select>
+              </label>
+              <label for="contextSourceFilter">Source
+                <select id="contextSourceFilter">
+                  <option value="">All</option>
+                  <option value="youtube">YouTube</option>
+                  <option value="reading">Reading</option>
+                  <option value="prime_video">Prime</option>
+                  <option value="spotify">Spotify</option>
+                  <option value="youtube_music">YouTube Music</option>
+                  <option value="hapa_song_library">Hapa songs</option>
+                  <option value="hapa_wiki">Hapa wiki</option>
+                  <option value="hapa_artifacts">Artifacts</option>
+                  <option value="hapa_cards">Cards</option>
+                  <option value="hapa_dependencies">Dependencies</option>
+                  <option value="ai_chats">AI chats</option>
+                  <option value="wiki_articles">Wiki articles</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <nav class="panel tabs" aria-label="View tabs">
+          <p class="tab-group-label">Core</p>
+          <button class="tab active" data-view="context">Context</button>
+          <button class="tab" data-view="node-capability-skills">Capabilities</button>
+          <button class="tab" data-view="items">Items</button>
+          <button class="tab" data-view="topics">Topics</button>
+          <button class="tab" data-view="connections">Connections</button>
+          <button class="tab" data-view="refresh-map">Refresh Map</button>
+          <button class="tab" data-view="export">Export</button>
+          <button class="tab" data-view="node-space">Node Space</button>
+          <button class="tab" data-view="creation">Creation</button>
+          <button class="tab" data-view="taste">Taste</button>
+          <p class="tab-group-label">Identity</p>
+          <button class="tab" data-view="actors">By Actor</button>
+          <button class="tab" data-view="attribution">Attribution</button>
+          <button class="tab" data-view="agents">Agents</button>
+          <button class="tab" data-view="creators">Creators</button>
+          <button class="tab" data-view="timeline">Timeline</button>
+          <p class="tab-group-label">AI + Wiki</p>
+          <button class="tab" data-view="turns">Hapa Turns</button>
+          <button class="tab" data-view="lineage">Lineage</button>
+          <button class="tab" data-view="production">Production</button>
+          <button class="tab" data-view="lora-training">LoRA</button>
+          <button class="tab" data-view="media-queue">Media Queue</button>
+          <button class="tab" data-view="protocols">Protocols</button>
+          <button class="tab" data-view="articles">Wiki</button>
+        </nav>
+
+        <div class="panel">
+          <p class="panel-title">Telemetry</p>
+          <div class="stat-grid" id="statGrid"></div>
+        </div>
+
+        <details class="panel api-panel">
+          <summary class="panel-title">API</summary>
+          <code>GET /api/health</code>
+          <code>GET /api/capabilities</code>
+          <code>GET /api/smoke?dry_run=1</code>
+          <code>GET /api/export/flat?format=markdown</code>
+          <code>GET /api/context?q=...</code>
+          <code>GET /api/knowledge-profile</code>
+          <code>GET /api/topic-groups</code>
+          <code>GET /api/topic-groups/{slug}</code>
+          <code>POST /api/topic-groups/refresh</code>
+          <code>GET /api/ecosystem-map</code>
+          <code>GET /api/hapa-node-skills</code>
+          <code>GET /api/node-capability-skills</code>
+          <code>POST /api/node-capability-skills/refresh-assets</code>
+          <code>GET /api/agents</code>
+          <code>POST /api/agents/refresh</code>
+          <code>POST /api/agents/refresh-assets</code>
+          <code>GET /api/sync/status</code>
+          <code>GET /api/grouping-refresh</code>
+          <code>POST /api/grouping-refresh/recompute</code>
+          <code>POST /api/sync/refresh</code>
+          <code>GET /api/capability-bridges</code>
+          <code>POST /api/capability-bridges/refresh</code>
+          <code>GET /api/node-space</code>
+          <code>POST /api/node-space/telemetry</code>
+          <code>GET /api/creation-metrics</code>
+          <code>POST /api/creation-metrics/refresh-dependencies</code>
+          <code>GET /api/attribution/profile</code>
+          <code>GET /api/actors</code>
+          <code>GET /api/creators</code>
+          <code>POST /api/creators/enrich</code>
+          <code>GET /api/timeline</code>
+          <code>GET /api/turns</code>
+          <code>GET /api/turns/sources</code>
+          <code>GET /api/turns/profile</code>
+          <code>GET /api/turn-lineage</code>
+          <code>GET /api/turn-lineage/cards</code>
+          <code>GET /api/media-queue</code>
+          <code>POST /api/media-queue/seed</code>
+          <code>POST /api/media-queue/claim</code>
+          <code>POST /api/media-queue/complete</code>
+          <code>GET /api/protocols</code>
+          <code>GET /api/turns/{turn_id}/full</code>
+          <code>GET /api/turns/{turn_id}/response.txt</code>
+          <code>GET /api/assets/{asset_id}</code>
+          <code>POST /api/attribution/consume</code>
+          <code>POST /api/attribution/create</code>
+          <code>GET /api/sharpening/runs</code>
+          <code>POST /api/sharpening/feedback</code>
+          <code>POST /api/turn-lineage/refresh</code>
+          <code>GET /api/production-dashboard?limit=</code>
+          <code>GET /api/lora-training</code>
+          <code>POST /api/lora-training/mine</code>
+          <code>POST /api/lora-training/pipeline</code>
+          <code>POST /api/lora-training/train</code>
+          <code>GET /api/card-rates?provider=&model=&task=&status=&query=&card_id=&limit=</code>
+          <code>GET /api/provider-costs?provider=&model=&task=&query=&local=1&hosted=1&limit=</code>
+          <code>GET /api/taste-profile</code>
+          <code>GET /api/search/hybrid?q=...</code>
+          <code>GET /api/claims?q=...</code>
+          <code>GET /api/enrichment/jobs</code>
+          <code>POST /api/agent/notes</code>
+        </details>
+      </aside>
+
+      <main class="main">
+        <section class="view active" id="view-context">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">AGENT CONTEXT PACK</p>
+              <h2>What You Know, How, And From Where</h2>
+            </div>
+            <div class="search-meta" id="contextMeta"></div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Agent Brief</p>
+              <div id="briefPanel" class="brief"></div>
+            </section>
+            <section class="panel large wide protocol-panel">
+              <p class="panel-title">Continuous Sharpening Loop</p>
+              <div id="protocolPanel" class="protocol"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">What You Know</p>
+              <div id="knowList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Bodies of Knowledge</p>
+              <div id="bodyList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">How You Know It</p>
+              <div id="howList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Skills Acquired</p>
+              <div id="skillList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Where It Comes From</p>
+              <div id="whereList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Hapa Artifact Skill Evidence</p>
+              <div id="skillEvidenceList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Wiki Maps</p>
+              <div id="wikiMapList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Hapa Turns</p>
+              <div id="chatTurnList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Key Claims</p>
+              <div id="claimList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Source Mix</p>
+              <div id="sourceMixList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Related People + Sources</p>
+              <div id="entityList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Connection Trails</p>
+              <div id="trailList" class="list"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Exposure Paths</p>
+              <div id="exposurePathList" class="list rail-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-items">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">CONTENT OBJECTS</p>
+              <h2>Items</h2>
+            </div>
+            <select id="mediumFilter" aria-label="Filter by medium">
+              <option value="">All media</option>
+              <option value="video">YouTube</option>
+              <option value="reading">Reading</option>
+              <option value="listening">Listening</option>
+              <option value="watch">Watch</option>
+              <option value="music">Music</option>
+              <option value="playlist">Playlists</option>
+              <option value="wiki">Wiki</option>
+              <option value="artifact">Artifacts</option>
+              <option value="card">Cards</option>
+              <option value="dependency">Dependencies</option>
+            </select>
+            <select id="sourceFilter" aria-label="Filter by source system">
+              <option value="">All sources</option>
+              <option value="youtube">YouTube history</option>
+              <option value="reading">Reading/listening</option>
+              <option value="prime_video">Prime watch</option>
+              <option value="spotify">Spotify taste</option>
+              <option value="youtube_music">YouTube Music</option>
+              <option value="hapa_song_library">Hapa songs</option>
+              <option value="hapa_wiki">Hapa wiki</option>
+              <option value="hapa_artifacts">Hapa artifacts</option>
+              <option value="hapa_cards">Hapa cards</option>
+              <option value="hapa_dependencies">Dependencies</option>
+            </select>
+          </div>
+          <div class="split">
+            <div class="panel large list" id="itemList"></div>
+            <article class="panel inspector" id="itemInspector">
+              <p class="panel-title">Inspector</p>
+              <p class="muted">Select an item to inspect provenance, topics, exposures, and transcript chunks.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-topics">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">RELATION GRAPH</p>
+              <h2>Topics</h2>
+            </div>
+            <div class="node-space-controls">
+              <button type="button" id="refreshTopicGroups">Refresh Groups</button>
+              <div class="search-meta" id="topicMeta"></div>
+            </div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Landing Groups</p>
+              <div class="topic-group-grid" id="topicGroupGrid"></div>
+            </section>
+            <section class="panel large wide topic-landing" id="topicGroupLanding">
+              <p class="panel-title">Group Landing Page</p>
+              <p class="muted">Select a landing group to inspect definitions, member tags, source items, skills, wiki pages, and connection trails.</p>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Raw Tags / Topics</p>
+              <div class="topic-grid" id="topicGrid"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-connections">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">ECOSYSTEM MAP</p>
+              <h2>Topics, Bodies, Cards, Nodes</h2>
+            </div>
+            <div class="search-meta" id="connectionMeta"></div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Connection Explanations</p>
+              <div class="connection-grid" id="connectionGrid"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Hapa Nodes</p>
+              <div id="nodeList" class="list"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Node Skills</p>
+              <div class="node-skill-grid" id="nodeSkillGrid"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Relation Families</p>
+              <div id="relationList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-refresh-map">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">GROUPING PROVENANCE</p>
+              <h2>Refresh Map</h2>
+            </div>
+            <div class="node-space-controls">
+              <button type="button" id="refreshGroupingRegistry">Refresh Registry</button>
+              <button type="button" id="autoRunGroupingRefresh">Run Auto</button>
+              <label class="compact-check"><input type="checkbox" id="autoRunGroupingHeavy"> heavy</label>
+              <div class="search-meta" id="groupingRefreshMeta"></div>
+            </div>
+          </div>
+          <p class="muted" id="groupingRefreshStatus"></p>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Grouping Surfaces</p>
+              <div id="groupingRefreshGrid" class="grouping-refresh-grid"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Source, Freshness, And Refresh Path</p>
+              <div id="groupingRefreshDetail" class="grouping-refresh-detail">
+                <p class="muted">Select a grouping surface to inspect provenance and refresh instructions.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-node-capability-skills">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">FIRST-CLASS CAPABILITY REGISTRY</p>
+              <h2>Capabilities</h2>
+            </div>
+            <div class="search-meta" id="nodeCapabilityMeta"></div>
+          </div>
+          <div class="timeline-controls panel">
+            <select id="nodeCapabilityModeFilter" aria-label="Filter node capability mode">
+              <option value="">All modes</option>
+              <option value="using">Using</option>
+              <option value="enhancing">Enhancing</option>
+            </select>
+            <input id="nodeCapabilityQueryInput" type="search" placeholder="Search nodes, capabilities, skills" aria-label="Search nodes capabilities and skills" />
+            <button type="button" id="refreshNodeVisuals">Refresh Visual Registry</button>
+            <span class="muted" id="nodeCapabilityStatus"></span>
+          </div>
+          <div class="context-grid node-capability-grid">
+            <section class="panel large wide node-capability-hero">
+              <img id="nodeCapabilitySeed" alt="" />
+              <div>
+                <p class="panel-title">Capability Operating Surface</p>
+                <div id="nodeCapabilityBrief" class="brief"></div>
+              </div>
+            </section>
+            <section class="panel large wide node-capability-space-panel">
+              <p class="panel-title">Capability Space</p>
+              <div class="node-capability-space-shell">
+                <canvas id="nodeCapabilityCanvas" aria-label="3D node capability skill space"></canvas>
+                <aside id="nodeCapabilitySpaceInspector" class="node-capability-inspector">
+                  <p class="panel-title">Selection</p>
+                  <p class="muted">Pick a point in the graph.</p>
+                </aside>
+              </div>
+            </section>
+            <section class="panel large wide node-capability-detail-panel">
+              <p class="panel-title">Selected Card Detail</p>
+              <div id="nodeCapabilityDetail" class="node-capability-detail">
+                <p class="muted">Select a Hapa node, node capability, or General Skill to inspect the complete card.</p>
+              </div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Image Timeline</p>
+              <div id="nodeCapabilityTimeline" class="node-capability-timeline"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Node + Capability Histogram</p>
+              <div id="nodeCapabilityHistogram" class="node-capability-histogram"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Hapa Nodes</p>
+              <div id="nodeCapabilityNodeList" class="node-capability-card-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Node Capabilities</p>
+              <div id="nodeCapabilityCapabilityList" class="node-capability-card-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">General Skills</p>
+              <div id="nodeCapabilitySkillList" class="node-capability-card-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Visual Asset Queue</p>
+              <div id="nodeCapabilityAssetList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view node-space-view" id="view-node-space">
+          <div class="node-space-shell">
+            <canvas id="nodeSpaceCanvas" aria-label="3D node relationship space"></canvas>
+            <div class="node-space-hud">
+              <div>
+                <p class="eyebrow">NODE SPACE</p>
+                <h2>Agent Knowledge Telemetry</h2>
+              </div>
+              <div class="node-space-controls">
+                <select id="nodeSpaceMode" aria-label="Node Space mode">
+                  <option value="activity">Activity</option>
+                  <option value="agents">Agents</option>
+                  <option value="nodes">Nodes</option>
+                  <option value="cards">Cards</option>
+                </select>
+                <label class="toggle-row" for="nodeSpaceLive">
+                  <input id="nodeSpaceLive" type="checkbox" checked />
+                  Live
+                </label>
+                <button type="button" id="nodeSpaceRefresh">Refresh</button>
+              </div>
+              <div class="search-meta" id="nodeSpaceMeta"></div>
+            </div>
+            <aside class="node-space-inspector" id="nodeSpaceInspector">
+              <p class="panel-title">Selection</p>
+              <div id="nodeSpaceSelection" class="node-space-selection"></div>
+              <p class="panel-title">Recent Activity</p>
+              <div id="nodeSpaceActivityList" class="node-space-activity-list"></div>
+            </aside>
+            <div class="node-space-legend" id="nodeSpaceLegend"></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-creation">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">CREATION METRICS</p>
+              <h2>Content, Code, Dependencies</h2>
+            </div>
+            <div class="node-space-controls">
+              <button type="button" id="refreshDependencies">Reload Metrics</button>
+              <div class="search-meta" id="creationMeta"></div>
+            </div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Underlying Content Lines</p>
+              <div class="creation-chart-row">
+                <div class="creation-pie" id="contentLinePie" aria-label="Content line distribution"></div>
+                <div class="creation-legend" id="contentLineLegend"></div>
+              </div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Lines Of Code</p>
+              <div id="codeMetricList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Code By Project</p>
+              <div id="codeProjectList" class="list"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Dependency Artifacts</p>
+              <div id="dependencyList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Maintainers / Authors</p>
+              <div id="dependencyCreatorList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Overlap Signals</p>
+              <div id="creatorOverlapList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-taste">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">TASTE / INTEREST PROFILE</p>
+              <h2>What You're Into</h2>
+            </div>
+            <div class="search-meta" id="tasteMeta"></div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Profile Brief</p>
+              <div id="tasteBrief" class="brief"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Taste Axes</p>
+              <div id="tasteAxisList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Top Interest Terms</p>
+              <div id="tasteTermList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Music Signals</p>
+              <div id="musicSignalList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Media Consumption Signals</p>
+              <div id="mediaSignalList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Hapa Songs + Playlists</p>
+              <div id="musicItemList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Cross-Media Bridges</p>
+              <div id="tasteBridgeList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-actors">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">CREATOR / AUTHOR / AGENT DIRECTORY</p>
+              <h2>View Knowledge By Actor</h2>
+            </div>
+            <div class="search-meta" id="actorDirectoryMeta"></div>
+          </div>
+          <div class="timeline-controls panel actor-directory-controls">
+            <select id="actorDirectoryGroupFilter" aria-label="Filter actor group">
+              <option value="">All actor groups</option>
+              <option value="creator">Creators</option>
+              <option value="author">Authors</option>
+              <option value="agent">Agents</option>
+              <option value="maintainer">Dependency maintainers</option>
+              <option value="human">Humans</option>
+              <option value="avatar">Avatars</option>
+              <option value="system">Systems / platforms</option>
+            </select>
+            <select id="actorDirectoryRoleFilter" aria-label="Filter attribution role">
+              <option value="">All roles</option>
+              <option value="information_created">Created info</option>
+              <option value="information_consumed">Consumed info</option>
+              <option value="information_curated">Curated info</option>
+              <option value="information_applied">Applied info</option>
+            </select>
+            <select id="actorDirectorySourceFilter" aria-label="Filter actor source">
+              <option value="">All sources</option>
+              <option value="youtube">YouTube</option>
+              <option value="reading">Reading</option>
+              <option value="prime_video">Prime</option>
+              <option value="spotify">Spotify</option>
+              <option value="youtube_music">YouTube Music</option>
+              <option value="hapa_song_library">Hapa songs</option>
+              <option value="hapa_dependencies">Dependencies</option>
+              <option value="ai_chat_turns">AI turns</option>
+              <option value="hapa_artifacts">Artifacts</option>
+              <option value="hapa_cards">Cards</option>
+            </select>
+            <input id="actorDirectoryQueryInput" type="search" placeholder="Search actors, aliases, bios, skills, contacts" aria-label="Search actors" />
+          </div>
+          <div class="split">
+            <div>
+              <section class="panel large">
+                <p class="panel-title">Actor Brief</p>
+                <div id="actorDirectoryBrief" class="brief"></div>
+              </section>
+              <section class="panel large list" id="actorDirectoryList"></section>
+            </div>
+            <article class="panel inspector" id="actorDirectoryInspector">
+              <p class="panel-title">Actor Inspector</p>
+              <p class="muted">Select a creator, author, agent, human, avatar, maintainer, or platform to inspect what they created, consumed, remembered, and connect to.</p>
+            </article>
+          </div>
+          <div class="context-grid">
+            <section class="panel large">
+              <p class="panel-title">Actor Groups</p>
+              <div id="actorDirectoryGroupList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Actor Types</p>
+              <div id="actorDirectoryTypeList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Roles</p>
+              <div id="actorDirectoryRoleList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Sources</p>
+              <div id="actorDirectorySourceList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-attribution">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">ACTOR / AVATAR ATTRIBUTION</p>
+              <h2>Created, Consumed, Remembered</h2>
+            </div>
+            <div class="search-meta" id="attributionMeta"></div>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Attribution Brief</p>
+              <div id="attributionBrief" class="brief"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Actor Ledger</p>
+              <div id="actorList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Prototype Avatar Backbone</p>
+              <div id="avatarList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Created / Consumed Matrix</p>
+              <div id="creatorConsumerList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Memory States</p>
+              <div id="memoryStateList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-agents">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">AGENT / HARNESS REGISTRY</p>
+              <h2>Agents, Harnesses, Skills, Configs</h2>
+            </div>
+            <div class="search-meta" id="agentHarnessMeta"></div>
+          </div>
+          <div class="timeline-controls panel">
+            <input id="agentHarnessQueryInput" type="search" placeholder="Search Hermes, Codex, Windsurf, skills, configs" aria-label="Search agents and harnesses" />
+            <button type="button" id="refreshAgents">Refresh</button>
+            <button type="button" id="refreshAgentVisuals">Refresh Visuals</button>
+            <button type="button" id="refreshCapabilityBridges">Refresh Bridges</button>
+            <button type="button" id="refreshEcosystemSync">Sync All</button>
+            <span class="muted" id="agentRefreshStatus"></span>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Registry Brief</p>
+              <div id="agentHarnessBrief" class="brief"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Agents</p>
+              <div class="agent-card-grid" id="agentProfileGrid"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Harnesses</p>
+              <div class="agent-card-grid" id="harnessProfileGrid"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Master Skill Sync</p>
+              <div id="agentSkillLinkList" class="list"></div>
+            </section>
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Agent / Hapa Capability Bridges</p>
+                <div class="search-meta" id="capabilityBridgeMeta"></div>
+              </div>
+              <div class="capability-bridge-grid" id="capabilityBridgeGrid"></div>
+            </section>
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Ecosystem Sync Watchers</p>
+                <div class="search-meta" id="syncMeta"></div>
+              </div>
+              <div id="syncSourceList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Strongest Combinations</p>
+              <div id="capabilityCombinationList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Capability Link Families</p>
+              <div id="agentRelationList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-creators">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">PUBLIC CREATOR CRM</p>
+              <h2>Creators, Bios, Contacts, Logos</h2>
+            </div>
+            <div class="search-meta" id="creatorMeta"></div>
+          </div>
+          <div class="timeline-controls panel">
+            <select id="creatorTypeFilter" aria-label="Filter creator type">
+              <option value="">All creator types</option>
+              <option value="youtuber">YouTubers</option>
+              <option value="channel">Channels</option>
+              <option value="dependency_maintainer">Dependency maintainers</option>
+              <option value="person">People</option>
+              <option value="artist">Artists</option>
+              <option value="production_entity">Production entities</option>
+              <option value="playlist_owner">Playlist owners</option>
+              <option value="creator">Other creators</option>
+            </select>
+            <select id="creatorSourceFilter" aria-label="Filter creator source">
+              <option value="">All sources</option>
+              <option value="youtube">YouTube</option>
+              <option value="reading">Reading</option>
+              <option value="prime_video">Prime</option>
+              <option value="spotify">Spotify</option>
+              <option value="youtube_music">YouTube Music</option>
+              <option value="hapa_song_library">Hapa songs</option>
+              <option value="hapa_dependencies">Dependencies</option>
+            </select>
+            <input id="creatorQueryInput" type="search" placeholder="Search creators, bios, domains, contacts" aria-label="Search creators" />
+          </div>
+          <div class="split">
+            <div>
+              <section class="panel large">
+                <p class="panel-title">CRM Brief</p>
+                <div id="creatorBrief" class="brief"></div>
+              </section>
+              <section class="panel large list" id="creatorList"></section>
+            </div>
+            <article class="panel inspector" id="creatorInspector">
+              <p class="panel-title">Creator Inspector</p>
+              <p class="muted">Select a creator to inspect public-only bio, contacts, image/logo assets, and enrichment queue state.</p>
+            </article>
+          </div>
+          <div class="context-grid">
+            <section class="panel large">
+              <p class="panel-title">Creator Type Mix</p>
+              <div id="creatorTypeList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Source Mix</p>
+              <div id="creatorSourceList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Contact Channels</p>
+              <div id="creatorContactList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Enrichment Jobs</p>
+              <div id="creatorJobList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-timeline">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">CONTENT LIFECYCLE</p>
+              <h2>Create, View, Purchase, Turn Timeline</h2>
+            </div>
+            <div class="search-meta" id="timelineMeta"></div>
+          </div>
+          <div class="timeline-controls panel">
+            <select id="timelineEventFilter" aria-label="Filter timeline event type">
+              <option value="">All event types</option>
+              <option value="content_created">Created</option>
+              <option value="content_viewed">Viewed</option>
+              <option value="content_purchased">Purchased / owned</option>
+              <option value="ai_turn_prompted">AI turn prompted</option>
+              <option value="ai_turn_responded">AI turn responded</option>
+              <option value="hapa_node_created">Hapa node created</option>
+              <option value="node_capability_added">Capability added</option>
+            </select>
+            <select id="timelineLayerFilter" aria-label="Filter timeline activity layer">
+              <option value="">All activity layers</option>
+              <option value="hapa_turn">Hapa turns</option>
+              <option value="hapa_node">Hapa nodes</option>
+              <option value="node_capability">Node capabilities</option>
+              <option value="content_consumed">Content consumed</option>
+            </select>
+            <select id="timelineSourceFilter" aria-label="Filter timeline source">
+              <option value="">All sources</option>
+              <option value="youtube">YouTube</option>
+              <option value="reading">Reading</option>
+              <option value="prime_video">Prime</option>
+              <option value="spotify">Spotify</option>
+              <option value="youtube_music">YouTube Music</option>
+              <option value="hapa_song_library">Hapa songs</option>
+              <option value="hapa_wiki">Hapa wiki</option>
+              <option value="hapa_artifacts">Artifacts</option>
+              <option value="hapa_cards">Cards</option>
+              <option value="ai_chat_history">AI chat history</option>
+            </select>
+            <select id="timelineScaleFilter" aria-label="Timeline scale">
+              <option value="month">Monthly</option>
+              <option value="week">Weekly</option>
+              <option value="day">Daily</option>
+              <option value="year">Yearly</option>
+            </select>
+            <select id="timelineVectorFilter" aria-label="Filter timeline vector">
+              <option value="">All vectors</option>
+            </select>
+            <input id="timelineQueryInput" type="search" placeholder="Filter title or alias" aria-label="Filter timeline text" />
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Timeline Brief</p>
+              <div id="timelineBrief" class="brief"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Activity Dashboard</p>
+              <div id="timelineDashboard" class="timeline-dashboard"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Work / Product / Thinking Over Time</p>
+              <div id="timelineSeries" class="timeline-series"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Metric Table</p>
+              <div id="timelineMetricTable" class="timeline-table"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Lifecycle Rail</p>
+              <div id="timelineEventList" class="timeline-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Coverage</p>
+              <div id="timelineCoverageList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Actor Aliases</p>
+              <div id="timelineActorList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Source / Type Mix</p>
+              <div id="timelineTypeList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-turns">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">AI CONVERSATION TIMELINE</p>
+              <h2>Hapa Turn Cards</h2>
+            </div>
+            <div class="search-meta" id="turnMeta"></div>
+          </div>
+          <div class="timeline-controls panel">
+            <select id="turnPlatformFilter" aria-label="Filter turn platform">
+              <option value="">All platforms</option>
+              <option value="chatgpt">ChatGPT</option>
+              <option value="codex">Codex</option>
+              <option value="notebooklm">NotebookLM</option>
+              <option value="gemini">Gemini</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="windsurf">Windsurf</option>
+            </select>
+            <select id="turnTypeFilter" aria-label="Filter turn type">
+              <option value="">All turn types</option>
+              <optgroup label="Build + Product">
+                <option value="product">Product</option>
+                <option value="technical_architecture">Architecture</option>
+                <option value="data_ingestion">Data ingestion</option>
+                <option value="design">Design</option>
+                <option value="code_debugging">Code/debugging</option>
+                <option value="decision">Decision</option>
+                <option value="operations">Operations</option>
+              </optgroup>
+              <optgroup label="Knowledge">
+                <option value="research">Research</option>
+                <option value="general_knowledge">General knowledge</option>
+                <option value="wiki_curation">Wiki curation</option>
+                <option value="hapa_lore">Hapa lore</option>
+              </optgroup>
+              <optgroup label="Creative + Self">
+                <option value="creative_writing">Creative writing</option>
+                <option value="identity_healing">Identity/healing</option>
+                <option value="music_media">Music/media</option>
+                <option value="image_generation">Image generation</option>
+              </optgroup>
+            </select>
+            <input id="turnQueryInput" type="search" placeholder="Search prompts, responses, knowledge, objectives" aria-label="Search turns" />
+          </div>
+          <div class="split">
+            <div>
+              <section class="panel large">
+                <p class="panel-title">Turn Brief</p>
+                <div id="turnBrief" class="brief"></div>
+              </section>
+              <section class="panel large list" id="turnList"></section>
+            </div>
+            <article class="panel inspector" id="turnInspector">
+              <p class="panel-title">Turn Inspector</p>
+              <p class="muted">Select a Hapa Turn to inspect objective, source link, extracted signals, and image-card prompt.</p>
+            </article>
+          </div>
+          <div class="context-grid">
+            <section class="panel large">
+              <p class="panel-title">Platform Mix</p>
+              <div id="turnPlatformList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Type Mix</p>
+              <div id="turnTypeList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Model Mix</p>
+              <div id="turnModelList" class="list"></div>
+            </section>
+          </div>
+          <div class="split">
+            <section class="panel large">
+              <p class="panel-title">Source Inventory</p>
+              <div id="turnSourceList" class="list"></div>
+            </section>
+            <article class="panel inspector" id="turnSourceInspector">
+              <p class="panel-title">Source Inspector</p>
+              <p class="muted">Select a source-backed thread to inspect platform, model candidates, provenance, and whether Hapa Turn Cards were recovered.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-lineage">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">TURN TO RESULT LINEAGE</p>
+              <h2>Learned Sources -> Turns -> Results</h2>
+            </div>
+            <div class="search-meta" id="lineageMeta"></div>
+          </div>
+          <div class="timeline-controls panel lineage-controls">
+            <input id="lineageQueryInput" type="search" placeholder="Search lineage, wisdom cards, artifacts, skills" aria-label="Search lineage" />
+            <button id="refreshLineage" type="button">Refresh</button>
+            <span class="meta" id="lineageRefreshStatus"></span>
+          </div>
+          <div class="split">
+            <div>
+              <section class="panel large">
+                <p class="panel-title">Lineage Brief</p>
+                <div id="lineageBrief" class="brief"></div>
+              </section>
+              <section class="panel large">
+                <p class="panel-title">Wisdom Cards</p>
+                <div id="wisdomCardList" class="list"></div>
+              </section>
+              <section class="panel large">
+                <p class="panel-title">Turns With Lineage</p>
+                <div id="lineageTurnList" class="list"></div>
+              </section>
+            </div>
+            <article class="panel inspector" id="lineageInspector">
+              <p class="panel-title">Lineage Inspector</p>
+              <p class="muted">Select a wisdom card, source link, result link, or turn to inspect the chain.</p>
+            </article>
+          </div>
+          <div class="context-grid">
+            <section class="panel large">
+              <p class="panel-title">Learning Sources</p>
+              <div id="lineageLearningList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Result Links</p>
+              <div id="lineageResultList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Learning Mix</p>
+              <div id="lineageLearningMix" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Result Mix</p>
+              <div id="lineageResultMix" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-production">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">PRODUCTION COST OPS</p>
+              <h2>Media, Cards, Cost, Time</h2>
+            </div>
+            <div class="node-space-controls">
+              <button type="button" id="refreshProductionDashboard">Refresh</button>
+              <div class="search-meta" id="productionMeta"></div>
+            </div>
+          </div>
+          <div class="production-kpi-grid" id="productionKpis"></div>
+          <div class="context-grid production-grid">
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Local Image Cost Savings</p>
+                <div class="search-meta" id="productionSavingsMeta"></div>
+              </div>
+              <div class="production-savings-kpis" id="productionSavingsKpis"></div>
+              <div id="productionSavingsList" class="production-bars production-savings-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Local Providers</p>
+              <div id="productionSavingsProviderList" class="list compact-list"></div>
+            </section>
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Production Timeline</p>
+                <div class="search-meta" id="productionTimelineMeta"></div>
+              </div>
+              <div id="productionTimeline" class="production-timeline"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Cost By Provider</p>
+              <div id="productionProviderBars" class="production-bars"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Tasks + Media</p>
+              <div id="productionTaskBars" class="production-bars"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Queue + Throughput</p>
+              <div id="productionQueueList" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Time + Constraints</p>
+              <div id="productionTimeList" class="list compact-list"></div>
+            </section>
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Recent Card Rate Records</p>
+                <div class="search-meta" id="productionRecentMeta"></div>
+              </div>
+              <div id="productionRecentList" class="list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-lora-training">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">LOCAL ADAPTER OPS</p>
+              <h2>Hapa LoRA Training</h2>
+            </div>
+            <div class="node-space-controls lora-controls">
+              <input id="loraModelInput" value="Qwen/Qwen3-8B-MLX-4bit" />
+              <input id="loraLimitInput" type="number" min="12" max="8000" step="12" value="600" />
+              <button type="button" id="mineLoraDataset">Mine</button>
+              <button type="button" id="runLoraPipeline">Pipeline</button>
+              <button type="button" id="dryRunLoraTraining">Dry Run</button>
+              <button type="button" id="refreshLoraTraining">Refresh</button>
+              <div class="search-meta" id="loraMeta"></div>
+            </div>
+          </div>
+          <div class="production-kpi-grid" id="loraKpis"></div>
+          <div class="context-grid production-grid">
+            <section class="panel large wide">
+              <div class="section-mini-head">
+                <p class="panel-title">Latest Dataset Mix</p>
+                <div class="search-meta" id="loraDatasetMeta"></div>
+              </div>
+              <div id="loraTaskBars" class="production-bars"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Runtime</p>
+              <div id="loraRuntimeList" class="list compact-list"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Datasets</p>
+              <div id="loraDatasetList" class="list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Runs</p>
+              <div id="loraRunList" class="list compact-list"></div>
+            </section>
+            <section class="panel large wide">
+              <p class="panel-title">Training Command</p>
+              <pre id="loraCommandPreview"></pre>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Design Contract</p>
+              <div id="loraDesignList" class="list compact-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-media-queue">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">THROTTLED MEDIA OPS</p>
+              <h2>Media Generation Queue</h2>
+            </div>
+            <div class="search-meta">
+              <button id="seedMediaQueue">Seed</button>
+              <button id="claimMediaJob">Claim Next</button>
+              <button id="refreshMediaQueue">Refresh</button>
+            </div>
+          </div>
+          <div class="control-grid media-controls">
+            <label for="mediaQueueStatus">Status
+              <select id="mediaQueueStatus">
+                <option value="">All</option>
+                <option value="queued">Queued</option>
+                <option value="running">Running</option>
+                <option value="retry">Retry</option>
+                <option value="waiting_for_image">Waiting Image</option>
+                <option value="generated">Generated</option>
+                <option value="failed">Failed</option>
+              </select>
+            </label>
+            <label for="mediaQueueType">Media
+              <select id="mediaQueueType">
+                <option value="">All</option>
+                <option value="image">Image</option>
+                <option value="video_direction">Video Direction</option>
+              </select>
+            </label>
+            <label for="mediaQueueTarget">Target
+              <select id="mediaQueueTarget">
+                <option value="">All</option>
+                <option value="turn_skill">Turn Skills</option>
+                <option value="hapa_node">Hapa Nodes</option>
+                <option value="node_skill">Node Skills</option>
+                <option value="style_seed">Style Seeds</option>
+              </select>
+            </label>
+            <label for="mediaQueueQuery">Query
+              <input id="mediaQueueQuery" type="search" placeholder="skill, node, prompt..." />
+            </label>
+          </div>
+          <div class="grid-3">
+            <section class="panel large">
+              <p class="panel-title">Queue Counts</p>
+              <div id="mediaQueueCounts" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Throttle Buckets</p>
+              <div id="mediaThrottleList" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Recent Runs</p>
+              <div id="mediaRunList" class="list compact-list"></div>
+            </section>
+          </div>
+          <div class="split">
+            <section class="panel large">
+              <p class="panel-title">Jobs</p>
+              <div id="mediaJobList" class="list"></div>
+            </section>
+            <section class="panel inspector" id="mediaQueueInspector">
+              <p class="panel-title">Claimed Prompt</p>
+              <p class="muted">Claim a job to expose a throttled prompt. Complete it from the CLI after the image is generated.</p>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-protocols">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">OPERATING SYSTEM</p>
+              <h2>Protocols</h2>
+            </div>
+            <div class="search-meta" id="protocolMeta"></div>
+          </div>
+          <div class="grid-3">
+            <section class="panel large">
+              <p class="panel-title">Sequential Passes</p>
+              <div id="protocolSequentialList" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Protocol Cards</p>
+              <div id="protocolCardList" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Primary Protocols</p>
+              <div id="protocolPrimaryList" class="list compact-list"></div>
+            </section>
+          </div>
+          <div class="split">
+            <div class="panel large list" id="protocolList"></div>
+            <article class="panel inspector article" id="protocolInspector">
+              <p class="panel-title">Protocol</p>
+              <p class="muted">Protocol canon, cards, and run rules.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-articles">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">WIKI SYNTHESIS</p>
+              <h2>Articles</h2>
+            </div>
+          </div>
+          <div class="split">
+            <div class="panel large list" id="articleList"></div>
+            <article class="panel inspector article" id="articleInspector">
+              <p class="panel-title">Article</p>
+              <p class="muted">Open a generated wiki article to see the current synthesis layer.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-export">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">FLAT FILE</p>
+              <h2>Second Brain Export</h2>
+            </div>
+            <a id="exportDownloadLink" class="button-link" href="/api/export/flat?format=markdown" download>Download Markdown</a>
+          </div>
+          <div class="context-grid">
+            <section class="panel large wide">
+              <p class="panel-title">Export Controls</p>
+              <div class="export-controls">
+                <label>Format
+                  <select id="exportFormat">
+                    <option value="markdown">Markdown</option>
+                    <option value="text">Text</option>
+                  </select>
+                </label>
+                <label>Record Limit
+                  <input id="exportLimit" type="number" min="0" step="1" value="0" />
+                </label>
+                <label>Max Text Chars
+                  <input id="exportMaxTextChars" type="number" min="500" step="500" value="6000" />
+                </label>
+                <label class="inline-check">
+                  <input id="exportFullText" type="checkbox" />
+                  <span>Full Text</span>
+                </label>
+                <label class="inline-check">
+                  <input id="exportRelations" type="checkbox" />
+                  <span>Relations</span>
+                </label>
+                <label class="inline-check">
+                  <input id="exportChunks" type="checkbox" />
+                  <span>Text Chunks</span>
+                </label>
+                <label>Chunk Limit
+                  <input id="exportChunkLimit" type="number" min="0" step="1" value="0" />
+                </label>
+              </div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">Included Surfaces</p>
+              <div id="exportSurfaceList" class="list compact-list"></div>
+            </section>
+            <section class="panel large">
+              <p class="panel-title">API</p>
+              <code id="exportApiUrl">GET /api/export/flat?format=markdown</code>
+              <p class="panel-title export-code-title">CLI</p>
+              <code id="exportCliCommand">python3 second_brain.py export-flat --format markdown</code>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/app.js?v=20260609-motion-verbs-v1"></script>
+    <script type="module" src="/node-capability-space.js?v=20260527-flickerfix-v1"></script>
+    <script type="module" src="/node-space.js?v=20260527-flickerfix-v1"></script>
+  </body>
+</html>
