@@ -10631,6 +10631,50 @@ def write_wiki_article(con, slug, title, article_type, summary, body_md, related
     (WIKI_DIR / f"{slug}.md").write_text(body_md, encoding="utf-8")
 
 
+def refresh_wiki_article_from_disk(con, slug, dry_run=False):
+    """Refresh one registered article from its curated Markdown source.
+
+    This is the narrow, non-rebuild write path for an operator who has already
+    reviewed a file below ``WIKI_DIR``. Existing database metadata is preserved;
+    only the body, update time, and article FTS projection may change.
+    """
+
+    if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,127}", slug):
+        raise ValueError("article slug must use lowercase letters, numbers, and hyphens")
+    root = WIKI_DIR.resolve()
+    selected = (WIKI_DIR / f"{slug}.md").resolve()
+    if selected.parent != root or not selected.is_file():
+        raise ValueError("registered article source is missing")
+    body_md = selected.read_text(encoding="utf-8")
+    if not body_md.strip():
+        raise ValueError("registered article source is empty")
+    article = con.execute(
+        "SELECT article_id, body_md FROM wiki_articles WHERE slug=?", (slug,)
+    ).fetchone()
+    if not article:
+        raise ValueError("article is not registered in Second Brain")
+    previous_body = article["body_md"] or ""
+    result = {
+        "ok": True,
+        "slug": slug,
+        "source_path": str(selected),
+        "changed": previous_body != body_md,
+        "dry_run": bool(dry_run),
+        "body_sha256": hashlib.sha256(body_md.encode("utf-8")).hexdigest(),
+        "body_bytes": len(body_md.encode("utf-8")),
+    }
+    if dry_run or previous_body == body_md:
+        return result
+    con.execute(
+        "UPDATE wiki_articles SET body_md=?, updated_at=? WHERE slug=?",
+        (body_md, now_iso(), slug),
+    )
+    result["fts_rows"] = refresh_article_fts_for_articles(
+        con, [article["article_id"]]
+    )
+    return result
+
+
 def install_provider_cost_survey_article(con):
     text = safe_read(PROVIDER_COST_SURVEY_WIKI)
     if not text:
@@ -36496,6 +36540,12 @@ def main(argv=None):
     p_item.add_argument("item_id")
     p_article = sub.add_parser("article")
     p_article.add_argument("slug")
+    p_refresh_article = sub.add_parser(
+        "refresh-article",
+        help="refresh one registered article from its curated Markdown file",
+    )
+    p_refresh_article.add_argument("slug")
+    p_refresh_article.add_argument("--dry-run", action="store_true")
     p_serve = sub.add_parser("serve")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8767)
@@ -37326,6 +37376,13 @@ def main(argv=None):
             if not article:
                 raise SystemExit("article not found")
             print(article["body_md"])
+        elif args.cmd == "refresh-article":
+            result = refresh_wiki_article_from_disk(
+                con, args.slug, dry_run=args.dry_run
+            )
+            if not args.dry_run:
+                con.commit()
+            print(json.dumps(result, indent=2, ensure_ascii=False))
     finally:
         con.close()
 

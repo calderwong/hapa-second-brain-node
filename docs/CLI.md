@@ -146,3 +146,19 @@ Commands return JSON unless the existing command is explicitly text-oriented, su
 Its Card contract should also resolve: Catalog owns commerce/governance authoring, publishes immutable events through a durable outbox, and consumes Overwind as acknowledged Card subscriber truth. Postgres owns accepted history/lineage, Redis hot heads/streams, and Elasticsearch search/sort/facets; Catalog attaches locally owned commerce projections after candidate selection.
 
 Canonical surface details remain source-linked at `$HAPA_CATALOG_ROOT/docs/{INDEX,SURFACE_CENSUS,API_REFERENCE,CLI,HAPA_CATALOG_FEATURE_GUIDE}.md`. Second Brain is a retrieval projection and must not override newer repository implementation or manifest truth.
+## Curated Article Refresh
+
+Refresh one already-registered Second Brain article from its curated Markdown
+file under the configured article root, without rebuilding the private database.
+The command preserves the article's registered metadata, refreshes its FTS row,
+and returns only status, source path, size, and digest metadata. Validate first:
+
+```bash
+python3 second_brain.py refresh-article hapa-protocol-standards --dry-run
+python3 second_brain.py refresh-article hapa-protocol-standards
+python3 second_brain.py index-v2
+```
+
+The slug is restricted to lowercase letters, numbers, and hyphens; the source
+must remain directly below the configured article root and the article must
+already exist in Second Brain.

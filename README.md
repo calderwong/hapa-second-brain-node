@@ -95,6 +95,7 @@ python3 hapa_second_brain/second_brain.py context "fantasy systems" --mode seman
 python3 hapa_second_brain/second_brain.py search ".hapaCatalog" --limit 10
 python3 hapa_second_brain/second_brain.py node-skills --query "catalog" --limit 10
 python3 hapa_second_brain/second_brain.py article hapa-second-brain-orientation
+python3 hapa_second_brain/second_brain.py refresh-article hapa-protocol-standards --dry-run
 python3 hapa_second_brain/second_brain.py index-v2
 python3 hapa_second_brain/second_brain.py import-music
 python3 hapa_second_brain/second_brain.py taste
