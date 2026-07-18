@@ -10,6 +10,26 @@ Use Hapa as an artist kit. Apps and nodes are work surfaces or specialized paint
 Calder welcomes **for-profit and nonprofit teams and organizations** to suggest a clearly attributed ecosystem presence, service integration, public-interest pilot, connector, Card/Deck, agent route, or future decentralized-commerce experiment. This is an open invitation to explore, not a promise of partnership, acceptance, compatibility, decentralization, funding, commerce capability, or commercial outcome. Canonical guidance: `$HAPA_FRONT_DOOR_ROOT/docs/ECOSYSTEM_STAGE_AND_PARTICIPATION.md` ([public copy](https://github.com/calderwong/hapa/blob/main/docs/ECOSYSTEM_STAGE_AND_PARTICIPATION.md)).
 <!-- HAPA_ECOSYSTEM_CONTEXT_END -->
 
+## Place in the Hapa artist kit
+
+Second Brain is the memory table beside the canvas. It lets humans and agents
+find source-separated prior work, retrieve relevant evidence, and begin a task
+from an existing Hapa Turn, Card, article, capability, or provenance trail
+instead of starting from an empty prompt.
+
+| Question | Truthful answer |
+| --- | --- |
+| Best jump-off point for | Private knowledge retrieval, AI-turn mining, source-aware context packets, capability discovery, taste/history synthesis, and durable agent notes. |
+| Records it owns | Its private SQLite source rows, raw imported text, full evidence, derived tables, agent notes, retrieval indexes, and export lineage. |
+| Neighboring Hapa capabilities | Wiki owns promoted canon pages; Lance may project/index; Lore chronicles accepted lessons; Overwind mirrors compact bounded records and owns acknowledged Card subscriber history. |
+| Public repository boundary | Source code, schemas, docs, and approved static assets may be public. Live databases, chat text, histories, generated exports, WAL files, and operator-private payloads must remain outside Git. |
+| What it does not do | A search result does not become canon, a mirror does not transfer source ownership, and a configured agent/provider is not proof that it participated. |
+
+**Current state:** `active-local-private` means the source and Calder's local
+runtime are actively used while the durable memory corpus remains private. It
+does not promise a hosted service, shared dataset, stable external API, or
+production support.
+
 Universal Hapa Card Plane v1 is released. Second Brain retains raw private chat text, full evidence, and native derived-table authorship; Overwind Postgres owns acknowledged append-only Hapa Card subscriber history, Redis hot serving, and Elasticsearch search. Second Brain's standalone UI/API now defaults to `127.0.0.1:8767`; Overwind remains `127.0.0.1:8788`.
 
 Local-first knowledge database and operator UI for YouTube history/transcripts, reading/listening history, and Prime Video watch history.
@@ -309,3 +329,11 @@ Agents should name which profile they are invoking, why they are invoking it, wh
 - [Hapa Overwatch Kanban](https://github.com/calderwong/hapa-overwatch-kanban) — Board engine receiving Second Brain node/capability ingress links.
 - [Hermes](https://github.com/calderwong/hermes) — Agent desktop that can use Second Brain context and profiles.
 - [Overwatch](https://github.com/calderwong/overwatch) — Operations spine for custody, sync status, and source-boundary review.
+
+## Publication and license boundary
+
+The Hapa-specific application and integration work is attributed to Hapa.ai /
+Calder Wong unless a file or imported record states otherwise. Imported source
+records retain their original authorship and terms. No repository-wide license
+grant is currently declared; public source visibility does not grant access to
+the private corpus or permission to republish imported material.

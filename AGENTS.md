@@ -11,6 +11,23 @@
 - Canonical guidance: `$HAPA_FRONT_DOOR_ROOT/docs/ECOSYSTEM_STAGE_AND_PARTICIPATION.md` ([public copy](https://github.com/calderwong/hapa/blob/main/docs/ECOSYSTEM_STAGE_AND_PARTICIPATION.md)).
 <!-- HAPA_ECOSYSTEM_AGENT_CONTEXT_END -->
 
+## Capability orientation for agents
+
+- **Paint/work surface:** private memory, source-aware retrieval, AI-turn
+  mining, ecosystem/capability discovery, and durable agent notes.
+- **Jump-off material:** retrieve the smallest relevant evidence packet and
+  preserve platform, source, confidence, and lineage. Retrieval is orientation,
+  not automatic canon.
+- **Current claim:** `active-local-private` means the local source/runtime is
+  active while the memory corpus stays private. It is not a hosted or stable
+  external service declaration.
+- **Custody:** Second Brain owns raw private text and full evidence. Overwind may
+  mirror compact records and owns acknowledged Card subscriber history; Wiki
+  owns promoted canon pages; neither mirror nor search transfers ownership.
+- **Publication rule:** source code and approved assets may be public, but live
+  databases, histories, chats, generated exports, LoRA data, WAL/SHM files, and
+  private evidence must never enter Git or public issue text.
+
 ## Node Role
 
 `hapa_second_brain` is the local-first memory, retrieval, provenance, and Hapa ecosystem context node. It owns the SQLite Second Brain database, the operator web UI, the Python CLI/API server, and the Electron desktop shell that launches the same server locally.
