@@ -89,11 +89,14 @@
       "required": [
         "album_id",
         "album_title",
+        "album_aliases",
+        "album_lineage",
         "author",
         "authorship_rule",
         "lore_status",
         "song_cards_reviewed",
         "selected_song_cards",
+        "echo_reference_graph",
         "performance_perspective",
         "lyric_attribution_requirements",
         "canon_boundary_notes"
@@ -104,6 +107,15 @@
         },
         "album_title": {
           "type": "string"
+        },
+        "album_aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "album_lineage": {
+          "$ref": "#/$defs/echo_album_lineage"
         },
         "author": {
           "type": "string",
@@ -120,6 +132,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "echo_reference_graph": {
+          "$ref": "#/$defs/echo_reference_graph_context"
         },
         "song_cards_reviewed": {
           "type": "array",
@@ -804,11 +819,19 @@
         "id",
         "song_id",
         "title",
+        "album_title",
+        "album_aliases",
+        "lineage_key",
         "author",
         "perspective",
         "why_selected",
         "genesis_instruction",
-        "communication_use"
+        "communication_use",
+        "reference_connectors",
+        "contextual_layers",
+        "reference_snapshots",
+        "semantic_primitives",
+        "reference_graph_snapshot"
       ],
       "properties": {
         "id": {
@@ -821,6 +844,24 @@
           "type": "string"
         },
         "title": {
+          "type": "string"
+        },
+        "album_title": {
+          "type": "string"
+        },
+        "album_aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "album_lineage": {
+          "$ref": "#/$defs/echo_album_lineage"
+        },
+        "active_album_projection": {
+          "$ref": "#/$defs/album_projection"
+        },
+        "lineage_key": {
           "type": "string"
         },
         "author": {
@@ -843,6 +884,226 @@
           "type": "string"
         },
         "source_path": {
+          "type": "string"
+        },
+        "reference_connectors": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "contextual_layers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "reference_snapshots": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "semantic_primitives": {
+          "$ref": "#/$defs/echo_semantic_primitives"
+        },
+        "reference_graph_snapshot": {
+          "$ref": "#/$defs/echo_reference_snapshot"
+        }
+      }
+    },
+    "album_projection": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "source_path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "echo_album_lineage": {
+      "type": "object",
+      "required": [
+        "canonical_work_id",
+        "source_album",
+        "active_projection",
+        "aliases",
+        "relationship",
+        "identity_rule"
+      ],
+      "properties": {
+        "canonical_work_id": {
+          "type": "string"
+        },
+        "source_album": {
+          "$ref": "#/$defs/album_projection"
+        },
+        "active_projection": {
+          "$ref": "#/$defs/album_projection"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relationship": {
+          "type": "string"
+        },
+        "identity_rule": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "echo_reference_graph_context": {
+      "type": "object",
+      "required": [
+        "graph_hash",
+        "source_store_path",
+        "source_store_updated_at",
+        "catalog_count",
+        "edge_count",
+        "connector_count",
+        "semantic_traversal",
+        "review_status",
+        "canon_rule"
+      ],
+      "properties": {
+        "graph_hash": {
+          "type": "string"
+        },
+        "source_store_path": {
+          "type": "string"
+        },
+        "source_store_updated_at": {
+          "type": "string"
+        },
+        "catalog_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edge_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "connector_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "semantic_traversal": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "review_status": {
+          "type": "string"
+        },
+        "canon_rule": {
+          "type": "string"
+        }
+      }
+    },
+    "echo_semantic_primitives": {
+      "type": "object",
+      "required": [
+        "themes",
+        "mechanics",
+        "traversal_terms",
+        "emotional_vectors",
+        "exposition_functions"
+      ],
+      "properties": {
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mechanics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "traversal_terms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emotional_vectors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exposition_functions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "echo_reference_snapshot": {
+      "type": "object",
+      "required": [
+        "graph_hash",
+        "connector_ids",
+        "context_layer_ids",
+        "reference_ids",
+        "graph_edge_ids",
+        "review_status"
+      ],
+      "properties": {
+        "graph_hash": {
+          "type": "string"
+        },
+        "connector_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "context_layer_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "graph_edge_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "review_status": {
           "type": "string"
         }
       }

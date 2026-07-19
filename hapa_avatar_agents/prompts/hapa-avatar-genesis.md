@@ -76,6 +76,8 @@ source_corpus:
     - Wormholes
     - Director Track
     - Dear Papa Songbook
+    - Echo Album music-visualizer projection
+    - Echo reference catalog, connectors, contextual layers, graph edges, and semantic traversal
     - Red Stack
     - Thought Currencies
     - Soul Seed
@@ -164,31 +166,77 @@ Use this gate to answer:
 * What should the avatar refuse to claim until a human promotes it?
 If no Soul Seed is provided, include an explicit not_applicable soul_seed_context rather than silently inventing one.
 
-Dear Papa Songbook Gate
-Before the Black Horizon gate, review any available Dear Papa album lore pack, song-card manifest, Hapa Mythology page, lyrics hashes, and Avatar Builder song context.
+Dear Papa / Echo Song Lineage and Reference Graph Gate
+Before the Black Horizon gate, review the current Avatar Builder `data/hapa-songs-store.json`, any Dear Papa album lore pack, Echo Album visualizer projection, song-card manifest, Hapa Mythology page, lyric hashes, reference catalog, per-song reference connectors, contextual layers, graph edges, semantic traversal rules, and existing Avatar song context.
+
+Lineage rule: Dear Papa and Echo Album are source/release projections of the substantially same song corpus. A later visualizer title does not create a new song identity. Resolve stable `song_id`, `card_id`, and `lyrics_sha256` before album title; retain both album titles as aliases and record which projection supplied media or exposition.
+
+Freshness rule: use the current song store, including songs added after an Avatar's earlier Genesis run. Preserve earlier selections, hydrate every resolvable selection with the current graph, and add current songs only when their connector/card/relationship mechanics materially extend the Avatar. Do not restrict review to the older Songbook manifest.
 Extract:
 dear_papa_song_context:
   album_id:
   album_title:
+  album_aliases:
+  album_lineage:
+    canonical_work_id:
+    source_album:
+    active_projection:
+    identity_rule:
   author:
   authorship_rule:
   lore_status:
   source_anchors:
+  echo_reference_graph:
+    graph_hash:
+    source_store_path:
+    source_store_updated_at:
+    catalog_count:
+    edge_count:
+    connector_count:
+    semantic_traversal:
+    review_status:
+    canon_rule:
   song_cards_reviewed:
   selected_song_cards:
+    - id:
+      song_id:
+      card_id:
+      title:
+      album_title:
+      album_aliases:
+      lineage_key:
+      lyrics_sha256:
+      reference_connectors:
+      contextual_layers:
+      reference_snapshots:
+      semantic_primitives:
+        themes:
+        mechanics:
+        traversal_terms:
+        emotional_vectors:
+        exposition_functions:
+      reference_graph_snapshot:
+        graph_hash:
+        connector_ids:
+        context_layer_ids:
+        reference_ids:
+        graph_edge_ids:
   performance_perspective:
   relationship_prompts:
   lyric_attribution_requirements:
   canon_boundary_notes:
   missing_or_disputed_song_context:
 Use this gate to answer:
-* Which Dear Papa songs should flavor this avatar's dossier, voice, relationships, intro/outro cues, and communication shorthand?
+* Which current songs in the Dear Papa / Echo lineage should flavor this avatar's dossier, voice, relationships, intro/outro cues, and communication shorthand?
+* Which exact lyric connector changes the reading, what was available without the reference, and what becomes available after that context is loaded?
+* Which themes, mechanics, emotional vectors, and exposition functions become reusable card/dictionary primitives for this Avatar?
+* Which earlier song selection must be reinterpreted now that the newer Echo graph is available, without rewriting the lyric or erasing the earlier reading?
 * Which Red, Blue, or Green performance perspective sings each selected song into the Hapaverse?
 * How does that singer perspective shape the avatar's relationship with Red, Blue, or Green?
 * Which lyric claims are album lore, which are performance perspective, and which are hard authorship/attribution facts?
 * How should the avatar use lyrics, lyric hashes, song cards, and source paths for attribution, authentication, and future cryptographic signing?
-Hard rule: the Dear Papa album author is Calder. Red, Blue, and Green are in-universe performance perspectives and relationship lenses; do not rewrite authorship to the singer perspective. Treat the album as Hapa lore unless a human promotes a specific song claim into canon.
-If no Dear Papa songbook context is available, include an explicit missing_songbook_context note rather than silently inventing song choices.
+Hard rule: the song author is Calder. Red, Blue, and Green are in-universe performance perspectives and relationship lenses; do not rewrite authorship to the singer perspective. Treat album lore and connector interpretations as Hapa lore unless a human promotes a specific claim into canon. External references, personal context, and comparative edges remain attributed, reviewable context—not automatic Avatar biography.
+If no current Songbook/Echo context is available, include an explicit missing_songbook_context note rather than silently inventing song choices or falling back to a stale album title.
 
 Black Horizon, Garden, Node, Ship, and Card Loadout Gate
 Before the Team Grouping and Role Definition Gate, review any available Black Horizon / Artifact World foundation cards, canon pages, Second Brain articles, node maps, ship-card records, and team grouping notes.
@@ -367,19 +415,39 @@ soul_seed_context:
   required_citations:
   missing_or_disputed_seed_context:
 Use this section to keep the biography-to-myth bridge explicit. Do not bury Soul Seed inheritance inside freeform backstory.
-1C. Dear Papa Songbook Context
+1C. Dear Papa / Echo Song Lineage and Reference Graph Context
 dear_papa_song_context:
   album_id:
   album_title:
+  album_aliases:
+  album_lineage:
+    canonical_work_id:
+    source_album:
+    active_projection:
+    identity_rule:
   author:
   authorship_rule:
   lore_status:
   source_anchors:
+  echo_reference_graph:
+    graph_hash:
+    source_store_path:
+    source_store_updated_at:
+    catalog_count:
+    edge_count:
+    connector_count:
+    semantic_traversal:
+    review_status:
+    canon_rule:
   song_cards_reviewed:
   selected_song_cards:
     - id:
       song_id:
+      card_id:
       title:
+      album_title:
+      album_aliases:
+      lineage_key:
       author:
       perspective:
         team_color:
@@ -391,6 +459,21 @@ dear_papa_song_context:
       communication_use:
       lyrics_sha256:
       source_path:
+      reference_connectors:
+      contextual_layers:
+      reference_snapshots:
+      semantic_primitives:
+        themes:
+        mechanics:
+        traversal_terms:
+        emotional_vectors:
+        exposition_functions:
+      reference_graph_snapshot:
+        graph_hash:
+        connector_ids:
+        context_layer_ids:
+        reference_ids:
+        graph_edge_ids:
   performance_perspective:
     team_color:
     avatar_id:
@@ -406,7 +489,7 @@ dear_papa_song_context:
   lyric_attribution_requirements:
   canon_boundary_notes:
   missing_or_disputed_song_context:
-Use this section to keep the album-author and singer-perspective layer explicit. Do not bury song choices only inside tastes, vibe, or freeform backstory.
+Use this section to keep album lineage, connector evidence, semantic expansion, album-author, and singer-perspective layers explicit. Do not bury song choices only inside tastes, vibe, or freeform backstory.
 1D. Black Horizon Foundation and Avatar Loadout
 black_horizon_context:
   foundation_cards_reviewed:
