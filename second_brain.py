@@ -17748,16 +17748,22 @@ def refresh_taste_profile(con):
 
 
 def profile_rule_matches(text_norm, needles):
-    padded = f" {text_norm} "
     hits = []
     for needle in needles:
         needle_norm = normalize(needle)
         if not needle_norm:
             continue
         if len(needle_norm) <= 3:
-            matched = f" {needle_norm} " in padded
+            matched = re.search(rf"(?<![a-z0-9]){re.escape(needle_norm)}(?![a-z0-9])", text_norm) is not None
         else:
-            matched = f" {needle_norm} " in padded or needle_norm in text_norm
+            variants = [needle_norm]
+            if needle_norm.endswith("y"):
+                variants.append(f"{needle_norm[:-1]}ie")
+            variant_pattern = "|".join(re.escape(value) for value in variants)
+            matched = re.search(
+                rf"(?<![a-z0-9])(?:{variant_pattern})[a-z0-9]*(?![a-z0-9])",
+                text_norm,
+            ) is not None
         if matched:
             hits.append(needle)
     return hits
@@ -17796,6 +17802,74 @@ def profile_base_weight(row):
         "youtube_music": 0.95,
     }.get(row.get("source_system"), 0.85)
     return source_confidence * medium_boost * source_boost * (1.0 + min(1.8, math.log1p(exposure_count) * 0.16))
+
+
+YOUTUBE_PROFILE_WRAPPER_TOPICS = {
+    "source provenance",
+    "transcriptapi",
+    "youtube",
+    "youtube history",
+    "youtube video source",
+}
+
+
+def profile_skill_signal_text(row):
+    """Return content-bearing text for skill inference.
+
+    YouTube summaries include operational wrapper text describing transcript
+    capture and provenance. Those words are useful for source custody but are
+    not evidence that every watched video teaches transcript ingestion,
+    knowledge-graph modeling, or media-pipeline operation.
+    """
+    path = profile_item_path(row)
+    if row.get("source_system") != "youtube":
+        return " ".join(
+            str(part or "")
+            for part in (
+                row.get("title"),
+                row.get("creator_display"),
+                row.get("description"),
+                row.get("topics"),
+                row.get("entities"),
+                row.get("source_system"),
+                row.get("medium"),
+                row.get("kind"),
+                path,
+            )
+        )
+
+    description = norm_space(row.get("description") or "")
+    description_lower = description.lower()
+    foreground_marker = "foregrounds:"
+    opening_marker = "representative opening signal:"
+    if foreground_marker in description_lower:
+        description = description[description_lower.index(foreground_marker) + len(foreground_marker) :]
+        description_lower = description.lower()
+        if opening_marker in description_lower:
+            description = description[: description_lower.index(opening_marker)]
+    metadata = json_loads(row.get("metadata_json"), {})
+    raw_topics = metadata.get("topics_json") if isinstance(metadata, dict) else []
+    if not isinstance(raw_topics, list):
+        raw_topics = []
+    if not raw_topics:
+        raw_topics = str(row.get("topics") or "").split(",")
+    topics = [
+        topic.strip()
+        for topic in raw_topics
+        if isinstance(topic, str)
+        and topic.strip()
+        and normalize(topic) not in YOUTUBE_PROFILE_WRAPPER_TOPICS
+        and normalize(topic) not in TOPIC_RULES
+    ]
+    return " ".join(
+        str(part or "")
+        for part in (
+            row.get("title"),
+            row.get("creator_display"),
+            description,
+            " ".join(topics),
+        )
+    )
 
 
 def refresh_knowledge_skill_profile(con):
@@ -17969,6 +18043,7 @@ def refresh_knowledge_skill_profile(con):
             )
         )
         text_norm = normalize(text)
+        skill_text_norm = normalize(profile_skill_signal_text(row))
         base = profile_base_weight(row)
         for rule in candidate_rules_for_norm_text(text_norm, KNOWLEDGE_BODY_RULES, KNOWLEDGE_RULE_TOKENS):
             hits = profile_rule_matches(text_norm, rule["needles"])
@@ -17981,8 +18056,8 @@ def refresh_knowledge_skill_profile(con):
                     row.get("description") or row.get("title"),
                     {"matched_terms": hits[:8], "artifact_path": path},
                 )
-        for rule in candidate_rules_for_norm_text(text_norm, SKILL_RULES, SKILL_RULE_TOKENS):
-            hits = profile_rule_matches(text_norm, rule["needles"])
+        for rule in candidate_rules_for_norm_text(skill_text_norm, SKILL_RULES, SKILL_RULE_TOKENS):
+            hits = profile_rule_matches(skill_text_norm, rule["needles"])
             if not hits:
                 continue
             source_factor = 1.3 if row.get("source_system") in hapa_skill_sources else 0.74
