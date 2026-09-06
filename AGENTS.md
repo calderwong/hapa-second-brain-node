@@ -87,3 +87,8 @@ npm start
 - Review the diff and keep databases, tokens, generated articles, raw evidence, manifests, and unrelated operator data out of Git.
 - Commit completed work before handoff unless the user explicitly asks for an uncommitted draft.
 - Use the repository's configured identity; never change global Git identity as part of a task.
+
+<!-- HAPA_REQUIREMENT_BATCH_PILOT_V1 -->
+## Requirement completion workflow pilot — 2026-09-06
+
+For Echo Album continuation, read `$HAPA_FRONT_DOOR_ROOT/docs/REQUIREMENT_COMPLETION_BATCH_PILOT.md` and `$HAPA_AVATAR_BUILDER_ROOT/docs/ECHO_WORKFLOW_PILOT.md` before choosing work. Calder authorized coherent requirement batches with targeted checks during implementation and broad acceptance at the completed batch boundary. The method is **active-pilot**, not proven ecosystem-wide. Preserve required coverage, source integrity, process safety, human gates and existing mutation authority. Update the app's pilot state at meaningful batch events and append short postmortems; do not rerun broad suites merely because a checkpoint changed. Documentation-only methodology changes use document/link/schema/retrieval verification. See the canonical method for evidence reuse, failure escalation and adoption scope.
