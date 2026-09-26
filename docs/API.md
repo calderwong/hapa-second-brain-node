@@ -31,6 +31,10 @@ console.log(payload.agent_brief.summary);
 
 ## Core Reads
 
+Common agent entry: `/api/articles/hapa-shared-grounding-v1` then
+`/api/articles/hapa-agent-start-v1`. Protocol-awareness state is currently
+owner CLI/module only; no unauthenticated awareness HTTP route was added.
+
 - `GET /api/stats`
 - `GET /api/export/flat?format=markdown|text&limit=&max_text_chars=&full_text=0|1&include_relations=0|1&include_chunks=0|1&chunk_limit=`
 - `GET /api/context?q=&mode=hybrid|keyword|semantic|graph&source_system=&medium=&limit=`

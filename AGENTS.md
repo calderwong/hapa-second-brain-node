@@ -2,8 +2,12 @@
 
 ## Purpose-shaped onboarding and scoped upkeep — 2026-09-26
 
-Start with `$HAPA_FRONT_DOOR_ROOT/docs/AGENT_START.md` (usual checkout:
-`Desktop/hapa`). Retrieve the task's relevant evidence, not the whole archive.
+Start with `$HAPA_FRONT_DOOR_ROOT/docs/HAPA_SHARED_GROUNDING.md`, then
+`docs/AGENT_START.md` at that root (usual checkout: `Desktop/hapa`). Ground in
+shared intentions, protocol purposes and the invitation to contribute or challenge;
+retrieve the task's relevant evidence next, not the whole archive.
+`docs/PROTOCOL_AWARENESS.md` describes exact revision + agent/instance/context
+exposure receipts. Acknowledgement is reported reading, not proven internalization.
 Second Brain is the primary knowledge entry point; native source owners retain
 authority. See `docs/PROTOCOL_CATALOG.md` for bounded protocol indexing and
 `docs/CONTEXT_PACKS.md` for the notes-only read-only compiler. The latter budgets

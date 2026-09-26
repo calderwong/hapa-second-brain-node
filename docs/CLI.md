@@ -8,6 +8,11 @@ cd "$HAPA_SECOND_BRAIN_ROOT"
 
 ## Protocol Commands
 
+Agent entry: `python3 second_brain.py article hapa-shared-grounding-v1` then
+`article hapa-agent-start-v1`. Source revisions matter. The finite owner CLI
+`python3 -B protocol_awareness.py --help` supports read-only per-context status
+and explicit dry-run/apply exposure receipts; see [awareness](PROTOCOL_AWARENESS.md).
+
 ```bash
 python3 second_brain.py health --deep
 python3 second_brain.py capabilities

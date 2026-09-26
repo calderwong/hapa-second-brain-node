@@ -1,5 +1,11 @@
 # Hapa Second Brain
 
+**Hapa agent entry:** retrieve `hapa-shared-grounding-v1` then
+`hapa-agent-start-v1` through the articles API/CLI. Their source is the front
+door's `docs/HAPA_SHARED_GROUNDING.md` and `docs/AGENT_START.md`.
+The [protocol awareness ledger](docs/PROTOCOL_AWARENESS.md) distinguishes exact
+revision/context exposure, reported reading and application—not internalization.
+
 [Agent onboarding and scoped protocol upkeep](docs/PROTOCOL_CATALOG.md) explains
 how to retrieve the current operating documents and keep their local article
 projections current without rebuilding or exporting the private corpus.

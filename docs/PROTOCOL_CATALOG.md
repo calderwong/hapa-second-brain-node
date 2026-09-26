@@ -37,9 +37,12 @@ Owner labels are provenance, **not authentication**; this local CLI relies on
 OS permissions and explicit operator invocation.
 
 Search/read via existing articles UI, `/api/articles/{slug}` or CLI. The new
-five entry slugs are `hapa-agent-start-v1`, `hapa-agent-onboarding-v1`,
+seven entry slugs include the mandatory `hapa-shared-grounding-v1`, then
+`hapa-agent-start-v1`, `hapa-agent-onboarding-v1`,
 `hapa-dependency-start-v1`, `hapa-prototype-lifecycle-v1`, and
-`hapa-second-brain-continuity-v1`. They route to native owners and preserve
+`hapa-second-brain-continuity-v1`, and `hapa-protocol-awareness-v1`.
+Read [exposure state](PROTOCOL_AWARENESS.md) before treating a past encounter as
+current loaded context. They route to native owners and preserve
 existing holds. Their source manifest is owned by the front door.
 
 Meaningful changes trigger a scoped sync + check/readback in the active task;

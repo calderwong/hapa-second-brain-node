@@ -7,6 +7,7 @@
   "intention": "Make attributable knowledge, intent, evidence and owner routes efficiently retrievable without transferring native ownership.",
   "use_cases": ["Recover task-relevant evidence", "Find ecosystem owners and protocols", "Preserve attributed observations and corrections"],
   "features": [
+    {"id":"hapa-second-brain:protocol-awareness-v1","stage":"local-prototype","intention":"Distinguish exact protocol exposure, reported reading and application by agent/instance/context","use_cases":["New agent grounding","Context reset recovery","Changed protocol reread"],"source":"protocol_awareness.py","docs":"docs/PROTOCOL_AWARENESS.md","runtime":"CLI/module only; caller-asserted identity, not internalization proof"},
     {"id":"hapa-second-brain:purpose-context-v1","stage":"review-prototype","intention":"Whole-envelope budgeted evidence packets","use_cases":["Research","Implementation","Review","Handoff"],"source":"context_packs.py","docs":"docs/CONTEXT_PACKS.md","source_scope":"authorized Living Rings notes only","cli":"context-pack","private_http":"not_activated","runtime":"not_probed"},
     {"id":"hapa-second-brain:protocol-index-v1","stage":"local-prototype","intention":"Versioned scoped protocol indexing without corpus rebuild","source":"protocol_catalog.py","docs":"docs/PROTOCOL_CATALOG.md","runtime":"CLI only; no new service"}
   ],
@@ -68,6 +69,7 @@
       "context_packs.py",
       "honest_contracts.py",
       "protocol_catalog.py",
+      "protocol_awareness.py",
       "public/",
       "desktop/",
       "docs/",
