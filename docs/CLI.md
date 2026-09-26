@@ -162,3 +162,8 @@ python3 second_brain.py index-v2
 The slug is restricted to lowercase letters, numbers, and hyphens; the source
 must remain directly below the configured article root and the article must
 already exist in Second Brain.
+# Additive context-pack review CLI
+
+`python3 second_brain.py context-pack --manifest` describes the bounded,
+read-only purpose-shaped pack compiler. Private reads require `--access-file`
+and an authorized exact namespace. See [usage and limits](CONTEXT_PACKS.md).

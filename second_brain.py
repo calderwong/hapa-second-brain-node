@@ -31851,6 +31851,7 @@ def capability_contract():
 
 
 def capabilities_payload(con=None):
+    from context_packs import manifest as context_pack_manifest
     stats = None
     if con is not None and DB_PATH.exists():
         try:
@@ -31865,9 +31866,10 @@ def capabilities_payload(con=None):
         "version": APP_VERSION,
         "contract_version": CONTRACT_VERSION,
         "loopback_default": True,
+        "context_packs": context_pack_manifest(),
         "auth": {
             "mode": "local_loopback_unlocked",
-            "note": "No secrets or provider tokens are required for read APIs. Keep loopback bound to 127.0.0.1.",
+            "note": "Legacy read APIs are unlocked. New /v1/context-packs requires a private exact-namespace binding and bearer. Keep loopback bound to 127.0.0.1.",
         },
         "identity": {
             "node_id": APP_SLUG,
@@ -31929,6 +31931,9 @@ def smoke_step(name, fn):
     started = time.monotonic()
     try:
         data = fn()
+        # A malformed backend result must be an explicit failed step, not make
+        # the entire operational report unserializable (e.g. cyclic candidate data).
+        json.dumps(data, allow_nan=False)
         ok = bool(data.get("ok", True)) if isinstance(data, dict) else True
         error = data.get("error") if isinstance(data, dict) else None
         return {
@@ -35125,6 +35130,9 @@ class BrainHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
+        if path == "/v1/context-packs/manifest":
+            from context_packs import manifest
+            return self.json_response(manifest())
         if path in {"/health", "/api/health", "/v1/health"}:
             deep = qs.get("deep", ["0"])[0] in {"1", "true", "yes"}
             con = connect(DB_PATH) if deep and DB_PATH.exists() else None
@@ -35816,6 +35824,9 @@ class BrainHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/v1/context-packs":
+            from context_packs import http_request
+            return http_request(self, DB_PATH)
         if parsed.path in {"/api/sharpening/feedback", "/api/attribution/consume", "/api/attribution/create", "/api/attribution/memory"}:
             data = self.read_json()
             con = connect(DB_PATH)
@@ -36215,6 +36226,10 @@ def print_table(rows, fields):
 
 
 def main(argv=None):
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] == "context-pack":
+        from context_packs import main as context_pack_main
+        raise SystemExit(context_pack_main(raw_args[1:], db_default=DB_PATH))
     parser = argparse.ArgumentParser(description="Hapa Second Brain UI/API/CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build")

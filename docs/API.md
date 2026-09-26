@@ -84,3 +84,10 @@ Second Brain Card tables are authoring/derived source views, not immutable histo
 - `GET /api/lora-training`
 - `GET /api/provider-costs`
 - `GET /api/card-rates`
+# Additive context-pack review API
+
+`GET /v1/context-packs/manifest` and bearer-protected `POST /v1/context-packs`
+share the new read-only CLI/compiler. Disabled for private reads without an
+explicit operator access binding. See [contract and deployment limits](CONTEXT_PACKS.md).
+The running service must load new code before these new routes exist; legacy
+unlocked APIs are not retroactively secured by this addition.

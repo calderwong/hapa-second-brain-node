@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Context Pack Inspector · Hapa Second Brain</title>
+<link rel="stylesheet" href="hapa-neon.css"><link rel="stylesheet" href="context-packs.css">
+<script src="context-packs.js" defer></script></head><body>
+<header><p class="eyebrow">Second Brain / read-only inspection / local prototype</p><h1>Purpose-shaped context</h1>
+<p>See exactly what travels into context—and what stays outside it.</p>
+<nav><a href="/">Second Brain</a> · <a href="context-packs-guide.html">Contract & limits</a> · <a href="http://127.0.0.1:5181/avatars.html?avatar=linden">Linden review board</a></nav></header>
+<main><section class="hapa-panel" aria-labelledby="load-title"><h2 id="load-title">Inspect a private snapshot</h2>
+<p>No upload, network fetch, storage, inference, or source mutation. The selected file stays in this page's memory. A matching hash proves snapshot integrity—not authenticity, current permission, or truth.</p>
+<label class="hapa-btn">Choose context-pack JSON <input id="file" type="file" accept="application/json,.json"></label>
+<details><summary>Or paste the exact canonical JSON</summary><label for="payload">Pack JSON</label><textarea id="payload" rows="5" spellcheck="false"></textarea><button id="inspect" class="hapa-btn">Inspect pasted pack</button></details>
+<p id="status" role="status" aria-live="polite">No pack loaded.</p></section>
+<section id="overview" class="hapa-panel" hidden><h2>Envelope</h2><pre id="manifest"></pre></section>
+<div class="console"><section class="hapa-panel"><h2>Evidence records</h2><div id="records">Load a pack to see records.</div></section>
+<section class="hapa-panel detail" id="detail" tabindex="-1"><h2 id="detail-title">Select a record</h2><pre id="evidence">Whole source records—not model-authored replacements.</pre></section></div>
+</main></body></html>

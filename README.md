@@ -1,5 +1,14 @@
 # Hapa Second Brain
 
+### Purpose-shaped context review prototype
+
+The additive [context-pack contract](docs/CONTEXT_PACKS.md) provides read-only,
+exact-namespace, budgeted evidence packets through `context-pack`, with explicit
+omissions and qualifier/challenge preservation. Open the local
+[snapshot inspector](http://127.0.0.1:8767/context-packs.html) for the exact agent
+payload. Initial source support is Living Rings notes, not the full turn corpus;
+private HTTP remains disabled until explicitly configured/restarted.
+
 <!-- HAPA_ECOSYSTEM_CONTEXT_START -->
 ## Hapa ecosystem context
 
