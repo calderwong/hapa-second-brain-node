@@ -1,0 +1,162 @@
+"""Owner-side scoped protocol index. No legacy connect/build, network or workers.
+
+History is append-only under this client; article/FTS rows are current projections.
+OS access to the local DB is the authority boundary, not a supplied owner label.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import time
+from datetime import datetime, timezone
+
+CONTRACT = "hapa.protocol-index/v1"
+
+
+def sha(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def regular(path, limit):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+        raise ValueError("source must be a bounded regular file")
+    return path.read_text(encoding="utf-8")
+
+
+def load_documents(root, manifest):
+    root = Path(root).resolve(strict=True)
+    data = json.loads(regular(Path(manifest), 65536))
+    if data.get("contract") != CONTRACT or not re.fullmatch(r"[a-z0-9:-]{1,100}", data.get("owner", "")):
+        raise ValueError("invalid protocol manifest")
+    docs = data.get("documents")
+    if not isinstance(docs, list) or not 1 <= len(docs) <= 32:
+        raise ValueError("expected 1..32 explicit documents")
+    result, seen = [], set()
+    for d in docs:
+        slug, title = d.get("slug", ""), d.get("title", "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,127}", slug) or slug in seen:
+            raise ValueError("invalid or duplicate slug")
+        if not isinstance(title, str) or not 1 <= len(title) <= 240:
+            raise ValueError("invalid title")
+        rel = Path(d["path"])
+        if rel.is_absolute() or ".." in rel.parts or rel.suffix != ".md":
+            raise ValueError("only explicit in-root Markdown paths are permitted")
+        p = root / rel
+        if any(part.is_symlink() for part in [p, *p.parents] if part != root.parent):
+            raise ValueError("symlink source refused")
+        if not p.resolve(strict=True).is_relative_to(root):
+            raise ValueError("source escapes root")
+        body = regular(p, 262144)
+        if not body.strip():
+            raise ValueError("empty document")
+        metadata = {"manager": CONTRACT, "owner": data["owner"], "source_root": str(root),
+                    "source_path": rel.as_posix(), "body_sha256": sha(body)}
+        digest = sha(json.dumps([slug, title, body, metadata], sort_keys=True, ensure_ascii=False))
+        result.append({"slug": slug, "title": title, "body": body, "metadata": metadata,
+                       "digest": digest, "article_id": "article:" + hashlib.sha1(slug.encode()).hexdigest()[:16]})
+        seen.add(slug)
+    if sum(len(d["body"].encode()) for d in result) > 2 * 1024 * 1024:
+        raise ValueError("combined input exceeds 2 MiB")
+    return result
+
+
+def sync(con, documents, apply=False):
+    """One transaction; refuse unowned slugs and outside edits. No global FTS rebuild."""
+    con.row_factory = sqlite3.Row
+    con.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+    try:
+        plans = []
+        for doc in documents:
+            old = con.execute("SELECT * FROM wiki_articles WHERE slug=?", (doc["slug"],)).fetchone()
+            if old:
+                meta = json.loads(old["related_json"] or "{}")
+                if (meta.get("manager"),meta.get("owner"),meta.get("source_root"),meta.get("source_path")) != (
+                    CONTRACT,doc["metadata"]["owner"],doc["metadata"]["source_root"],doc["metadata"]["source_path"]):
+                    raise ValueError("unmanaged slug or source ownership conflict: " + doc["slug"])
+                actual = sha(json.dumps([old["slug"],old["title"],old["body_md"],{k:v for k,v in meta.items() if k != "digest"}],sort_keys=True,ensure_ascii=False))
+                if actual != meta.get("digest"):
+                    raise ValueError("projection changed outside protocol manager: " + doc["slug"])
+            if old and old["article_id"] != doc["article_id"]:
+                raise ValueError("article identity conflict: " + doc["slug"])
+            indexed = con.execute("SELECT title,body_md FROM article_fts WHERE article_id=?",
+                                  (doc["article_id"],)).fetchall()
+            index_matches = len(indexed)==1 and indexed[0]["title"]==doc["title"] and indexed[0]["body_md"]==doc["body"]
+            changed = not old or json.loads(old["related_json"]).get("digest") != doc["digest"] or not index_matches
+            plans.append((doc, changed))
+        if apply:
+            con.execute("""CREATE TABLE IF NOT EXISTS protocol_document_revisions (
+                revision_id TEXT PRIMARY KEY, slug TEXT NOT NULL, owner TEXT NOT NULL,
+                title TEXT NOT NULL, body_md TEXT NOT NULL, metadata_json TEXT NOT NULL,
+                observed_at TEXT NOT NULL)""")
+            # Protect history from accidental writes through ordinary clients; not cryptographic custody.
+            con.execute("""CREATE TRIGGER IF NOT EXISTS protocol_history_no_update BEFORE UPDATE ON
+                protocol_document_revisions BEGIN SELECT RAISE(ABORT, 'append-only protocol history'); END""")
+            con.execute("""CREATE TRIGGER IF NOT EXISTS protocol_history_no_delete BEFORE DELETE ON
+                protocol_document_revisions BEGIN SELECT RAISE(ABORT, 'append-only protocol history'); END""")
+            for d, changed in plans:
+                if not changed:
+                    continue
+                now = datetime.now(timezone.utc).isoformat()
+                meta = {**d["metadata"], "digest": d["digest"]}
+                summary = "Source-owned protocol; consult source revision, current task authority and explicit limitations."
+                con.execute("INSERT OR IGNORE INTO protocol_document_revisions VALUES (?,?,?,?,?,?,?)",
+                            (d["digest"],d["slug"],meta["owner"],d["title"],d["body"],json.dumps(meta),now))
+                con.execute("""INSERT INTO wiki_articles VALUES (?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT(slug) DO UPDATE SET title=excluded.title, article_type=excluded.article_type,
+                    summary=excluded.summary, body_md=excluded.body_md, related_json=excluded.related_json,
+                    updated_at=excluded.updated_at""",
+                    (d["article_id"],d["slug"],d["title"],"protocol",summary,d["body"],json.dumps(meta),now,now))
+                con.execute("DELETE FROM article_fts WHERE article_id=?",(d["article_id"],))
+                con.execute("INSERT INTO article_fts(article_id,title,summary,body_md) VALUES (?,?,?,?)",
+                            (d["article_id"],d["title"],summary,d["body"]))
+                stored = con.execute("SELECT body_md FROM wiki_articles WHERE slug=?",(d["slug"],)).fetchone()[0]
+                if stored != d["body"]:
+                    raise ValueError("owner readback mismatch")
+        con.commit()
+        return {"ok": True,"contract":CONTRACT,"applied":apply,"changed":sum(c for _,c in plans),
+                "documents":[{"slug":d["slug"],"revision":d["digest"],"body_sha256":d["metadata"]["body_sha256"],
+                              "bytes":len(d["body"].encode()),"changed":c} for d,c in plans]}
+    except BaseException:
+        con.rollback()
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", required=True)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--db", type=Path, default=Path(os.environ.get("HAPA_SECOND_BRAIN_DB") or
+                        (str(Path(os.environ["HAPA_SECOND_BRAIN_DATA_ROOT"])/"live/hapa_second_brain.db")
+                         if os.environ.get("HAPA_SECOND_BRAIN_DATA_ROOT") else Path(__file__).parent/"hapa_second_brain.db")))
+    parser.add_argument("--apply",action="store_true",help="default is read-only dry run")
+    parser.add_argument("--check",action="store_true",help="read-only; nonzero if any indexed document is stale/missing")
+    args=parser.parse_args()
+    if args.apply and args.check:
+        parser.error("--apply and --check are exclusive")
+    docs=load_documents(args.source_root,args.manifest)
+    if args.db.is_symlink() or not args.db.is_file():
+        raise ValueError("existing owner database required; no autobuild")
+    uri=args.db.resolve().as_uri()+('?mode=rw' if args.apply else '?mode=ro')
+    with sqlite3.connect(uri,uri=True,timeout=3) as con:
+        deadline=time.monotonic()+15
+        con.set_progress_handler(lambda: int(time.monotonic()>deadline),10000)
+        if not args.apply:
+            con.execute("PRAGMA query_only=ON")
+        report=sync(con,docs,args.apply)
+    report["fresh"]=bool(args.apply or report["changed"]==0)
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+    if args.check and not report["fresh"]:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError,OSError,sqlite3.Error) as exc:
+        print(json.dumps({"ok":False,"error":str(exc)}),file=sys.stderr)
+        sys.exit(1)

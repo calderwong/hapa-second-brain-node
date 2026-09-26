@@ -1,5 +1,9 @@
 # Hapa Second Brain
 
+[Agent onboarding and scoped protocol upkeep](docs/PROTOCOL_CATALOG.md) explains
+how to retrieve the current operating documents and keep their local article
+projections current without rebuilding or exporting the private corpus.
+
 ### Purpose-shaped context review prototype
 
 The additive [context-pack contract](docs/CONTEXT_PACKS.md) provides read-only,

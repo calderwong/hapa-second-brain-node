@@ -86,6 +86,11 @@ Second Brain Card tables are authoring/derived source views, not immutable histo
 - `GET /api/card-rates`
 # Additive context-pack review API
 
+Task-first operating protocols and the private prototype census use existing
+`/api/articles/{slug}` retrieval. See [scoped protocol catalog](PROTOCOL_CATALOG.md)
+for exact slugs, source revisions and the owner CLI write path. No new HTTP
+mutation endpoint or live-context activation is implied.
+
 `GET /v1/context-packs/manifest` and bearer-protected `POST /v1/context-packs`
 share the new read-only CLI/compiler. Disabled for private reads without an
 explicit operator access binding. See [contract and deployment limits](CONTEXT_PACKS.md).

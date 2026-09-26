@@ -4,6 +4,12 @@
   "display_name": "Hapa Second Brain",
   "status": "active-local-private",
   "role": "Local-first memory, retrieval, provenance, and Hapa ecosystem context node.",
+  "intention": "Make attributable knowledge, intent, evidence and owner routes efficiently retrievable without transferring native ownership.",
+  "use_cases": ["Recover task-relevant evidence", "Find ecosystem owners and protocols", "Preserve attributed observations and corrections"],
+  "features": [
+    {"id":"hapa-second-brain:purpose-context-v1","stage":"review-prototype","intention":"Whole-envelope budgeted evidence packets","use_cases":["Research","Implementation","Review","Handoff"],"source":"context_packs.py","docs":"docs/CONTEXT_PACKS.md","source_scope":"authorized Living Rings notes only","cli":"context-pack","private_http":"not_activated","runtime":"not_probed"},
+    {"id":"hapa-second-brain:protocol-index-v1","stage":"local-prototype","intention":"Versioned scoped protocol indexing without corpus rebuild","source":"protocol_catalog.py","docs":"docs/PROTOCOL_CATALOG.md","runtime":"CLI only; no new service"}
+  ],
   "source_root": "nodes/memory/hapa-second-brain",
   "runtime": {
     "language": "python",
@@ -59,6 +65,9 @@
   "publication_boundary": {
     "source_safe": [
       "second_brain.py",
+      "context_packs.py",
+      "honest_contracts.py",
+      "protocol_catalog.py",
       "public/",
       "desktop/",
       "docs/",

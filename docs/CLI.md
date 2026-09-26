@@ -164,6 +164,11 @@ must remain directly below the configured article root and the article must
 already exist in Second Brain.
 # Additive context-pack review CLI
 
+For narrow changed-document indexing, use `python3 -B protocol_catalog.py --help`
+and [the protocol catalog](PROTOCOL_CATALOG.md). Dry-run/check do not rebuild
+the DB; apply preserves revision history and updates only selected article/FTS
+rows. Do not run a global `index-v2` after this scoped path.
+
 `python3 second_brain.py context-pack --manifest` describes the bounded,
 read-only purpose-shaped pack compiler. Private reads require `--access-file`
 and an authorized exact namespace. See [usage and limits](CONTEXT_PACKS.md).

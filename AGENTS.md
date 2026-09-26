@@ -1,5 +1,17 @@
 # AGENTS.md
 
+## Purpose-shaped onboarding and scoped upkeep — 2026-09-26
+
+Start with `$HAPA_FRONT_DOOR_ROOT/docs/AGENT_START.md` (usual checkout:
+`Desktop/hapa`). Retrieve the task's relevant evidence, not the whole archive.
+Second Brain is the primary knowledge entry point; native source owners retain
+authority. See `docs/PROTOCOL_CATALOG.md` for bounded protocol indexing and
+`docs/CONTEXT_PACKS.md` for the notes-only read-only compiler. The latter budgets
+the whole UTF-8 envelope, unlike Linden's legacy selected-record `--max-chars`.
+Private HTTP is not active merely because source exists. Required service
+startup follows the front-door DEPENDENCY_START_POLICY and never releases
+paused workloads, imports, owner delivery or sync/export holds.
+
 <!-- HAPA_ECOSYSTEM_AGENT_CONTEXT_START -->
 ## Ecosystem stage and claim discipline
 

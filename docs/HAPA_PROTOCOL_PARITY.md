@@ -11,7 +11,7 @@ This node follows `$HAPA_PROTOCOL_STANDARD_PATH` as its app-facing standard.
 | Public health | Ready | `/health`, `/api/health`, `/v1/health`, CLI `health` |
 | Capabilities | Ready | `/capabilities`, `/api/capabilities`, `/v1/capabilities`, CLI `capabilities` |
 | CLI parity | Ready | `health`, `capabilities`, `smoke`, `context`, `search`, sync/import commands |
-| Smoke output | Ready | `/api/smoke?dry_run=1`, CLI `smoke --dry-run` |
+| Smoke output | Partial / live producer issue unresolved | Reporter serialization guard tested; full live smoke not certified after cyclic-result failure on 2026-09-26 |
 | Docs viewer | Ready | UI `Wiki` tab plus `/api/articles` |
 | Provenance | Ready | context packs, claims, attribution, timeline, turn lineage, grouping refresh registry |
 | Desktop wrapper | Ready | Electron shell in `desktop/` |
@@ -24,6 +24,8 @@ The canonical spine is still `second_brain.py`. The same functions back API rout
 | Capability | UI | API | CLI |
 | --- | --- | --- | --- |
 | Context retrieval | Context, Items, Topics, Wiki | `/api/context`, `/api/search/hybrid`, `/api/items`, `/api/articles` | `context`, `search`, `item`, `article` |
+| Purpose-shaped notes packs (review prototype) | Static snapshot inspector; populated visual flow not yet verified | Source routes gated; private HTTP not activated | `context-pack`; bounded whole-envelope UTF-8 bytes, notes-only |
+| Scoped protocol indexing | Existing article projection | Existing article reads, no new mutation endpoint | `protocol_catalog.py`; revisions + scoped FTS |
 | Provenance | Attribution, Actors, Timeline, Lineage | `/api/attribution/profile`, `/api/actors`, `/api/timeline`, `/api/turn-lineage` | `attribution-profile`, `actors`, `timeline`, `turn-lineage` |
 | Node capabilities | Nodes + Skills, Node Space, Agents | `/api/node-capability-skills`, `/api/node-space`, `/api/agents`, `/api/capability-bridges` | `node-capability-skills`, `node-space`, `agents`, `capability-bridges` |
 | Grouping refresh provenance | Refresh Map | `/api/grouping-refresh`, `/api/grouping-refresh/recompute` | `grouping-refresh`, `refresh-grouping-registry` |
