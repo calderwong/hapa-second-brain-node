@@ -8,6 +8,10 @@ cd "$HAPA_SECOND_BRAIN_ROOT"
 
 ## Protocol Commands
 
+Four-stage onboarding evidence and explicit optional reuse:
+`python3 -B onboarding_evidence.py --help`. See [contract, examples and limits](ONBOARDING_EVIDENCE.md).
+Status/plan are read-only; record defaults to dry-run, with explicit apply.
+
 Agent entry: `python3 second_brain.py article hapa-shared-grounding-v1` then
 `article hapa-agent-start-v1`. Source revisions matter. The finite owner CLI
 `python3 -B protocol_awareness.py --help` supports read-only per-context status

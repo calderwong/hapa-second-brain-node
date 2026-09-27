@@ -1,5 +1,9 @@
 # Protocol awareness: local owner CLI
 
+Additive [onboarding evidence ledger](ONBOARDING_EVIDENCE.md) supplies the newer
+selection/delivery/reading/assessment chain and conservative optional-reuse gate.
+The V1 history and semantics below remain intact; no automatic promotion occurs.
+
 Status: v1 local prototype · 2026-09-26. Entry knowledge is in the front door's
 `docs/HAPA_SHARED_GROUNDING.md` and `docs/AGENT_START.md`; indexed article slugs
 are `hapa-shared-grounding-v1`, `hapa-agent-start-v1` and

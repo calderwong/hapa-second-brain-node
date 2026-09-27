@@ -17,6 +17,10 @@ Read [AGENTS.md](AGENTS.md) fully before changing this owner.
 [awareness](docs/PROTOCOL_AWARENESS.md) separates exact-revision/context exposure,
 reported reading and application. None proves internalization or grants access.
 
+[Onboarding evidence](docs/ONBOARDING_EVIDENCE.md) adds selection, exact captured
+delivery, reported reading and scoped assessment as separate linked states.
+Optional reuse is explicit and conservative; old receipts never imply mastery.
+
 This shorter entry was introduced on 2026-09-26 after the onboarding pilot.
 The **complete prior README remains in [REFERENCE.md](REFERENCE.md)**, preserving
 examples and history. Those examples do not override current source or gates.

@@ -8,6 +8,10 @@ http://127.0.0.1:8767
 
 ## Protocol
 
+The [four-stage onboarding evidence feature](ONBOARDING_EVIDENCE.md) is currently
+owner CLI/module only; no new unauthenticated event API was added. Source-safe
+guide article: `/api/articles/hapa-onboarding-evidence-owner-v1` after indexing.
+
 ```bash
 curl http://127.0.0.1:8767/api/health
 curl http://127.0.0.1:8767/api/capabilities
