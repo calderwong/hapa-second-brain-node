@@ -1,5 +1,9 @@
 # Hapa Second Brain API
 
+Pilot sources use a separate owner-only route: `GET /v1/pilots/manifest`,
+first-party `POST /v1/pilots/session`, and protected `POST /v1/pilots/read`.
+See [the exact boundary](PILOT_SOURCES.md). Legacy APIs do not expose Pilot data.
+
 Default base URL:
 
 ```text

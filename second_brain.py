@@ -31852,6 +31852,7 @@ def capability_contract():
 
 def capabilities_payload(con=None):
     from context_packs import manifest as context_pack_manifest
+    from pilot_sources import manifest as pilot_manifest
     stats = None
     if con is not None and DB_PATH.exists():
         try:
@@ -31867,6 +31868,7 @@ def capabilities_payload(con=None):
         "contract_version": CONTRACT_VERSION,
         "loopback_default": True,
         "context_packs": context_pack_manifest(),
+        "pilot_sources": pilot_manifest(),
         "auth": {
             "mode": "local_loopback_unlocked",
             "note": "Legacy read APIs are unlocked. New /v1/context-packs requires a private exact-namespace binding and bearer. Keep loopback bound to 127.0.0.1.",
@@ -35130,6 +35132,11 @@ class BrainHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
+        if path == "/v1/pilots/manifest":
+            from pilot_sources import manifest
+            return self.json_response(manifest())
+        if path.startswith("/v1/pilots/"):
+            return self.json_response({"error": "authenticated_post_required"}, 403)
         if path == "/v1/context-packs/manifest":
             from context_packs import manifest
             return self.json_response(manifest())
@@ -35824,6 +35831,9 @@ class BrainHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path in {"/v1/pilots/session", "/v1/pilots/read"}:
+            from pilot_sources import http_request
+            return http_request(self)
         if parsed.path == "/v1/context-packs":
             from context_packs import http_request
             return http_request(self, DB_PATH)
@@ -36227,11 +36237,15 @@ def print_table(rows, fields):
 
 def main(argv=None):
     raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] == "pilot":
+        from pilot_sources import main as pilot_main
+        raise SystemExit(pilot_main(raw_args[1:], db_default=DB_PATH))
     if raw_args and raw_args[0] == "context-pack":
         from context_packs import main as context_pack_main
         raise SystemExit(context_pack_main(raw_args[1:], db_default=DB_PATH))
     parser = argparse.ArgumentParser(description="Hapa Second Brain UI/API/CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("pilot", help="Private human-owned source import, search, revisions and verification")
     sub.add_parser("build")
     sub.add_parser("index-v2")
     sub.add_parser("import-music")

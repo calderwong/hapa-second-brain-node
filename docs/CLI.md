@@ -1,5 +1,10 @@
 # Hapa Second Brain CLI
 
+Pilot raw-source operations: `python3 -B second_brain.py pilot --help`.
+See [Pilot sources](PILOT_SOURCES.md) for export-only Apple Notes ingestion,
+owner search, revision lookup, verification and backup. No legacy corpus refresh
+is needed or appropriate for this private collection.
+
 Run commands from the project root:
 
 ```bash

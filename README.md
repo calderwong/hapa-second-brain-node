@@ -27,6 +27,11 @@ examples and history. Those examples do not override current source or gates.
 
 ## Local UI and API
 
+Pilot-owned Apple Notes now have a separate private source collection, revision
+archive and owner search view. See [Pilot source ingestion](docs/PILOT_SOURCES.md)
+and run `python3 -B second_brain.py pilot --help`. The owner view is
+`/pilot-sources.html`; generic search/export does not include these private sources.
+
 Default: [http://127.0.0.1:8767](http://127.0.0.1:8767).
 Run from this repository using the existing configured data location:
 
