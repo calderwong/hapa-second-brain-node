@@ -10762,7 +10762,9 @@ def generate_articles(con, limit=18):
 
 This database is a local knowledge map of Calder's media intake, reading, listening, and transcript-backed YouTube history.
 
-## What Is In Here
+## Inventory snapshot generated {now_iso()}
+
+Counts are stored rows at generation time, not current runtime health or evidence quality.
 
 - {stats['items']:,} content items across YouTube, Prime Video, Kindle, Goodreads, and Audible.
 - {stats['exposures']:,} personal exposure events: watched, read, listened, owned, acquired, or shelved.
@@ -10771,7 +10773,7 @@ This database is a local knowledge map of Calder's media intake, reading, listen
 
 ## How Agents Should Read This
 
-The core question is not just "what exists?" but "what does Calder know, how did he encounter it, and where is the evidence?"
+The core question is "what exists, what exposure is recorded, and where is the evidence?" Exposure does not establish knowledge, comprehension, memory, endorsement, or ability to apply a source. Transcript presence does not prove its claims true.
 
 - Use `content_items` for durable objects.
 - Use `exposures` for Calder's relationship to the object.
@@ -10781,7 +10783,7 @@ The core question is not just "what exists?" but "what does Calder know, how did
 
 ## Initial Interpretation
 
-The strongest evidence streams are YouTube transcript-backed learning, reading/listening inventory, and Prime watch history. YouTube provides the most granular "how I know it" layer because transcripts preserve actual source language. Reading and Audible give durable long-form conceptual anchors. Prime adds narrative, genre, and cultural pattern exposure.
+The strongest evidence streams are YouTube transcript-backed learning, reading/listening inventory, and Prime watch history. YouTube provides a granular source-language layer because transcripts preserve source language. Reading and Audible give durable long-form conceptual anchors. Prime adds narrative, genre, and cultural pattern exposure.
 """
     write_wiki_article(
         con,
