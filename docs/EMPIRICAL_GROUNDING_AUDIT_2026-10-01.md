@@ -60,3 +60,43 @@ checks, not fleet uptime or future availability guarantees.
 
 Source links: [owner rules](../AGENTS.md).
 [generation and refresh owner](../second_brain.py), [orientation source](../wiki_articles/hapa-second-brain-orientation.md), [projection contract](PROTOCOL_CATALOG.md).
+
+## Second targeted semantic pass — 2026-10-01
+
+Local-only. Semantic documents reviewed: Wiki README, connectivity document,
+Janus node profile, Keys node profile, Keys capability profile, Second Brain
+Operating Stack skill page, attribution protocol article, and Second Brain API
+document (8 documents). Bounded owner-code review: Second Brain attribution seed,
+protocol template, article rank and source-claim extraction; Janus database/event
+reducer/routes; Keys backend selection/public metadata. No runtime certification.
+
+| Before | Source evidence | After |
+| --- | --- | --- |
+| Janus opens as placeholder | Owner database.py WorldDB.append_event and app.py world-state reducer/routes | Superseding implemented-prototype source note, retaining May scan and July receipt |
+| June connectivity appears current | Local git remote -v and dated generated header | Superseding configured-remote observation; publication/visibility unknown |
+| Wiki navigation can mix snapshot and current | README historical dates and current owner source | Current owner navigation, source-default ports, historical-state caveat |
+| Curated means human review; Codex label means actual author | second_brain.py seeds article roles from summary and fixed values | Protocol generator + registered article + API now explicitly label heuristics |
+| source_claim confidence validates truth | Sentence extraction stores source_claim at fixed 0.58 | Explicit candidate/source-presence limitation; no knowledge-table rewrite |
+| Generic Keys utility implies guaranteed custody features | key_handles.py build_key_material_backend and public metadata | API/storage distinction; no threshold or hardware confinement inferred |
+| Claimed old Second Brain port/link defect | Operating Stack explicitly uses 8767 and reserves 8788 for Overwind; inspected remote names node repo | No false defect reported; README now names inspected source owner and defaults |
+| Capability generator provenance missing | Bounded search in Wiki Raw scripts, wiki-viewer scripts and front-door scripts found no generator | Existing capability-provenance task remains open; no blind generated-table refresh |
+
+This adds 8 semantic documents (two already partially encountered in first-pass
+boundary routing; no raw corpus review). Coverage is document-specific, not eight
+validated implementations. Current source defaults are not live listeners.
+Remaining attribution and capability reconciliation tasks retain their existing
+IDs; no task was closed or human review fabricated. No upload, private export,
+public push, key access, service startup, broad DB rebuild, or ingestion occurred.
+
+Second-pass verification: owner syntax, deep health, capabilities and dry-run
+smoke passed (run `hapa_second_brain_smoke:349fced71dde4d5c`). AST and template
+boundary assertions passed; both repo diffs passed whitespace checks. Attribution
+projection refresh wrote one FTS row; subsequent dry-run returned changed=false
+with SHA256 `efe64fe0a0fcf3a45a00596b509474be8443724ae47f6ca496a38ed9db411973`.
+Board evidence comments appended to the existing task IDs with suffix `-pass2`.
+Cumulative substantive semantic review: 13 distinct documents; structural first
+pass remains 17 Wiki pages and 603 links. Raw/private history remains unreviewed.
+
+Second-pass source navigation: [API evidence limits](API.md),
+[registered attribution source](../wiki_articles/actor-attribution-and-avatar-memory-protocol.md),
+[owning generator and seed](../second_brain.py).

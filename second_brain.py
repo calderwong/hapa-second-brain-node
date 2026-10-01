@@ -25852,6 +25852,21 @@ def install_attribution_protocol_article(con):
     ensure_schema(con)
     body_md = """# Actor Attribution And Avatar Memory Protocol
 
+## Evidence limits — 2026-10-01
+
+The attribution seed assigns all wiki articles to `Calder.agents()` as created
+and Calder as curated from title/summary with fixed confidence values. Those are
+heuristic seeded labels, not individual authorship, endorsement, human review,
+or canon-approval receipts. Require a source-specific actor/review record before
+making those claims. Stored active/session/durable states are recorded lifecycle
+labels, not proof of mental retention or comprehension.
+
+Likewise `knowledge_claims` source_claim rows are sentence extraction candidates
+with fixed confidence 0.58; source presence and that score do not empirically
+validate the sentence. Article search ranking also supplies a generic Codex
+synthesis label and fixed score, not verified author identity. Raw sources and
+existing attribution history remain intact pending scoped owner reconciliation.
+
 ## Purpose
 
 The second brain separates who created information, who consumed it, who transformed it, and which agents or avatars still hold it as active memory. This is the attribution backbone for Prototype-Calder-Avatar and future specialized `calder.based()` instances.

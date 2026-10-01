@@ -108,3 +108,21 @@ share the new read-only CLI/compiler. Disabled for private reads without an
 explicit operator access binding. See [contract and deployment limits](CONTEXT_PACKS.md).
 The running service must load new code before these new routes exist; legacy
 unlocked APIs are not retroactively secured by this addition.
+
+## Evidence limits — 2026-10-01
+
+The attribution seed assigns all wiki articles to `Calder.agents()` as created
+and Calder as curated from title/summary with fixed confidence values. Those are
+heuristic seeded labels, not individual authorship, endorsement, human review,
+or canon-approval receipts. Require a source-specific actor/review record before
+making those claims. Stored active/session/durable states are recorded lifecycle
+labels, not proof of mental retention or comprehension.
+
+Likewise `knowledge_claims` source_claim rows are sentence extraction candidates
+with fixed confidence 0.58; source presence and that score do not empirically
+validate the sentence. Article search ranking also supplies a generic Codex
+synthesis label and fixed score, not verified author identity. Raw sources and
+existing attribution history remain intact pending scoped owner reconciliation.
+
+Source: `second_brain.py` attribution seed, article rank-feature construction,
+and source-claim extraction. No broad attribution or ranking rebuild was run.
