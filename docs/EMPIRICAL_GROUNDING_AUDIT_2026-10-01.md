@@ -141,3 +141,15 @@ new tables;33manual records preserved (private aggregate digest receipt local).
 Exact next live action is2tables,4triggers,142annotation inserts via reviewed
 owner CLI, after parent readiness review under explicit no-live-write delegation.
 No blanket repository approval rule is asserted. See interface readiness document.
+
+## Exact live correction resolved — 2026-10-01
+
+After readiness review, owner SQLite online backup created a consistent recovery
+point and quick_check passed. Backup/live preflight matched all 136 original
+table counts, 454 schema objects and attribution fingerprints. Owner CLI applied
+exactly 142 annotations over 71 articles. All 303,480 original attribution rows
+and all 33 manual records/digests remained unchanged, as did every original
+table count and schema object. No revocations. Owner effective read/in-memory
+export parity and foreign-key check passed. Retry inserted 0/unchanged 142, with
+all receipt digests unchanged. Runtime default port remains offline; no reload.
+[Application/recovery/runtime plan](ATTRIBUTION_CORRECTION_APPLIED_2026-10-01.md).

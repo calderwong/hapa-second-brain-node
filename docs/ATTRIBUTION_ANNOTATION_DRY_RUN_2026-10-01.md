@@ -1,8 +1,9 @@
 # Attribution annotation owner interface — 2026-10-01
 
-Status: production source interface and retrieval integration implemented/tested;
-no live application, schema creation or service reload performed in this task.
-The earlier fixture-only status is superseded by this readiness receipt.
+Status: owner interface and retrieval integration implemented/tested; exact 142
+annotations applied and verified after readiness review on 2026-10-01. No service
+startup/reload occurred. See [application receipt](ATTRIBUTION_CORRECTION_APPLIED_2026-10-01.md).
+Earlier fixture-only and live-unapplied status is superseded.
 
 ## Default plan, exact reviewed selection
 
@@ -14,7 +15,7 @@ The private local plan selection digest is
 A stale or modified plan is refused. No automatic schema initialization on reads.
 The local CLI relies on OS authority; actor/run labels are provenance, not auth.
 
-## Exact live application action — not run
+## Owner application action — applied 2026-10-01
 
 The production owner CLI accepts the reviewed private plan and mandatory
 actor/run/reason/source provenance:
@@ -84,12 +85,11 @@ actual article HTTP handler before/after revoke; optional-schema read no creatio
 UI JavaScript syntax passes. Browser/desktop rendering was not exercised; current
 running process availability is not certified by source integration.
 
-Parent review precedes any live application under the explicit current delegation.
-This is a specific no-live-write execution boundary, not an invented repository
-blanket schema approval rule. The next action is the concrete command above after
-readiness review. After application, verify142 annotations, unchanged original-row
-and manual-review digests, unchanged out-of-scope counts, owner readback/export
-semantics and retry idempotence. No live mutation has occurred here.
+Parent readiness review authorized the exact 142-record action under the existing
+audit-and-resolve request. The action above was applied; original/manual digests,
+existing-table counts, read/export semantics and retry idempotence passed. No broad
+refresh or service reload was authorized by that action. The separate runtime
+exposure plan is recorded in the application receipt.
 
 Sources: [module](../attribution_annotations.py), [tests](../test_attribution_annotations.py),
 [owner API/display/export](../second_brain.py), [UI](../public/app.js).
