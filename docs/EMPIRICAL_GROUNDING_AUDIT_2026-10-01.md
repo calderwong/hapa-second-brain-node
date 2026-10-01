@@ -119,3 +119,13 @@ smoke passed (run `hapa_second_brain_smoke:f40c379e0fae579b`). Mode=ro blast-rad
 214,158 broad attributions,78,784 memory-state rows and71 derivations.
 Targeted142 seeded article rows have zero orphan targets. Both tasks now have
 precise descriptions/acceptance criteria; status remains backlog, no fake approval.
+
+## Dry-run implementation — no live application
+
+Owner attribution_annotations.py and nine disposable tests implement exact
+read-only selection/digests, fixture annotations and original+annotation view/JSON
+export parity. Live plan142 records/71 targets, digest
+22ebf90db0b248d4cf399ba84ccc87551d6ee49d1b240f1101375601636abf01.
+No live annotation table exists; fixture-only guard and no CLI apply option.
+Production integration and append-only revocation remain reviewable limitations.
+See [exact live action and test receipt](ATTRIBUTION_ANNOTATION_DRY_RUN_2026-10-01.md).
