@@ -129,3 +129,15 @@ export parity. Live plan142 records/71 targets, digest
 No live annotation table exists; fixture-only guard and no CLI apply option.
 Production integration and append-only revocation remain reviewable limitations.
 See [exact live action and test receipt](ATTRIBUTION_ANNOTATION_DRY_RUN_2026-10-01.md).
+
+## Production readiness, live action still unperformed
+
+Owner apply/revoke interface now implemented; article API/UI, actor recent links
+and flat export use effective evidence. Additive post-commit revocation restores
+original interpretation while retaining all receipts; retry cannot reactivate it.
+15 isolated Python tests plus article UI rendering fixture pass. Required owner
+gates pass. Live mode=ro recheck confirms original142selection unchanged and no
+new tables;33manual records preserved (private aggregate digest receipt local).
+Exact next live action is2tables,4triggers,142annotation inserts via reviewed
+owner CLI, after parent readiness review under explicit no-live-write delegation.
+No blanket repository approval rule is asserted. See interface readiness document.

@@ -1,0 +1,26 @@
+// One Node process; no subprocesses, workers, timers, network, or retained temp state.
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync(new URL('./public/app.js',import.meta.url),'utf8');
+const escape=source.slice(source.indexOf('function escapeHtml('),source.indexOf('function shortText('));
+const inspect=source.slice(source.indexOf('async function inspectArticle('),source.indexOf('function protocolGroupLabel('));
+let article;
+const panel={innerHTML:''};
+const context=vm.createContext({api:async()=>article,$:()=>panel,activate:()=>{},markdownToHtml:body=>body});
+vm.runInContext(escape+inspect,context,{timeout:1000});
+const render=()=>vm.runInContext('inspectArticle("fixture")',context,{timeout:1000});
+const original={role:'information_curated<script>'};
+article={article_type:'fixture',body_md:'Fixture body',attribution_evidence:{attributions:[{original,display:'Heuristic seed: human review is not evidenced by this seed.',revocations:[],stale_annotation:false}]}};
+await render();assert.ok(panel.innerHTML.includes('Heuristic seed:'));
+assert.ok(panel.innerHTML.includes('information_curated&lt;script&gt;'));
+assert.ok(!panel.innerHTML.includes('information_curated<script>'));
+article.attribution_evidence.attributions[0]={original,display:'Original recorded attribution; verification requires source-specific evidence.',revocations:[{correction_id:'fixture'}],stale_annotation:false};
+await render();assert.ok(panel.innerHTML.includes('Correction revoked; original attribution retained.'));
+assert.ok(!panel.innerHTML.includes('Heuristic seed:'));
+article.attribution_evidence.attributions[0].stale_annotation=true;
+await render();assert.ok(panel.innerHTML.includes('reconciliation required'));
+article.attribution_evidence.attributions=[];
+await render();assert.ok(panel.innerHTML.includes('No recorded attribution for this article.'));
+assert.ok(panel.innerHTML.includes('do not establish human approval'));
+console.log('Article UI fixture rendering: active/revoked/stale/empty and escaping pass; zero descendants.');

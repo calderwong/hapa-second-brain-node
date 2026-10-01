@@ -2200,6 +2200,7 @@ function inspectActorDirectory(actor, switchView = true) {
         <div class="actor-mini-row">
           <strong>${escapeHtml(attributionTargetLabel(entry))}</strong>
           <span>${escapeHtml(entry.role || "")} · ${escapeHtml(entry.source_system || entry.item_source_system || "")} · ${escapeHtml(entry.target_type || "")}</span>
+          ${entry.attribution_display ? `<p class="muted">${escapeHtml(entry.attribution_display)}</p>` : ""}
         </div>
       `).join("") || "<p class=\"muted\">No attribution links found.</p>"}
     </div>
@@ -2977,6 +2978,13 @@ async function inspectArticle(slug) {
   $("#articleInspector").innerHTML = `
     <p class="panel-title">${escapeHtml(article.article_type)}</p>
     <div class="article-body">${markdownToHtml(article.body_md)}</div>
+    <h3>Attribution evidence</h3>
+    ${(article.attribution_evidence?.attributions || []).map((entry) => `
+      <p class="row-desc">${escapeHtml(entry.original.role)} · ${escapeHtml(entry.display)}</p>
+      ${entry.revocations?.length ? `<p class="muted">Correction revoked; original attribution retained.</p>` : ""}
+      ${entry.stale_annotation ? `<p class="muted">Correction no longer matches the original record; reconciliation required.</p>` : ""}
+    `).join("") || '<p class="muted">No recorded attribution for this article.</p>'}
+    <p class="muted">Separate review evidence is retained. These labels do not establish human approval or comprehension.</p>
   `;
   activate("articles");
 }

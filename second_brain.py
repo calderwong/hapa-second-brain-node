@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import attribution_annotations as attribution_annotation_owner
 import base64
 import csv
 import fcntl
@@ -31407,6 +31408,8 @@ def write_flat_export_record(handle, export_format, section, row, columns, index
         if value in (None, ""):
             continue
         max_chars = 1200 if str(field).endswith("_json") else 1000
+        if field == "attribution_evidence_json":
+            max_chars = None
         flat_export_kv(handle, export_format, flat_export_field_label(field), flat_export_text(value, max_chars=max_chars))
     body_written = False
     for field, label in section.get("body_fields", []):
@@ -31460,7 +31463,17 @@ def write_flat_export_section(handle, con, section, options):
         flat_export_kv(handle, export_format, "Exported", f"{limit} of {total} records because limit={limit}")
         handle.write("\n")
     for exported, row in enumerate(con.execute(sql, params), start=1):
-        write_flat_export_record(handle, export_format, section, row, requested, exported, options)
+        record, record_columns, record_section = row, requested, section
+        if table == "information_attributions":
+            record = attribution_annotation_owner.decorate_records(con, [dict(row)])[0]
+            evidence = record.pop("attribution_evidence", {})
+            record["attribution_evidence_json"] = json.dumps(
+                {key: value for key, value in evidence.items() if key != "original"}, ensure_ascii=False
+            )
+            extra = ["attribution_display", "attribution_evidence_json"]
+            record_columns = [*requested, *extra]
+            record_section = {**section, "fields": [*section.get("fields", []), *extra]}
+        write_flat_export_record(handle, export_format, record_section, record, record_columns, exported, options)
     if exported == 0:
         handle.write("No records.\n\n")
     return {"id": section["id"], "label": section["label"], "table": table, "status": "exported", "total": total, "exported": exported}
@@ -34656,7 +34669,7 @@ def actor_directory_payload(con, q="", group="", role="", source_system="", limi
             dict(attr)
             for attr in con.execute(
                 """
-                SELECT target_type, target_id, role, relation, source_system, confidence,
+                SELECT attribution_id, target_type, target_id, role, relation, source_system, confidence,
                        evidence_text, created_at,
                        COALESCE(item_title, article_title, target_id) AS target_title,
                        item_medium, item_source_system, article_type
@@ -34668,6 +34681,7 @@ def actor_directory_payload(con, q="", group="", role="", source_system="", limi
                 (actor["actor_id"],),
             ).fetchall()
         ]
+        actor["recent_attributions"] = attribution_annotation_owner.decorate_records(con, actor["recent_attributions"])
         actor["memory_states"] = [
             dict(memory)
             for memory in con.execute(
@@ -35805,7 +35819,10 @@ class BrainHandler(SimpleHTTPRequestHandler):
                     """,
                     (slug,),
                 ).fetchone()
-                self.json_response(dict(article) if article else {"error": "not found"}, 200 if article else 404)
+                payload = dict(article) if article else {"error": "not found"}
+                if article:
+                    payload["attribution_evidence"] = attribution_annotation_owner.effective_view(con, slug)
+                self.json_response(payload, 200 if article else 404)
             elif path == "/api/enrichment/jobs":
                 self.json_response(
                     {

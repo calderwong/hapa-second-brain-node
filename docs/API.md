@@ -126,3 +126,9 @@ existing attribution history remain intact pending scoped owner reconciliation.
 
 Source: `second_brain.py` attribution seed, article rank-feature construction,
 and source-claim extraction. No broad attribution or ranking rebuild was run.
+
+Attribution annotation integration (2026-10-01): article GET includes original
+attributions plus optional correction/revocation evidence. Actor recent links and
+flat attribution export use the same effective labels. Reads never create the new
+tables. Recorded role totals are not verified-review totals. Owner apply/revoke is
+local CLI only; see [interface and exact live action](ATTRIBUTION_ANNOTATION_DRY_RUN_2026-10-01.md).
