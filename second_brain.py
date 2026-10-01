@@ -25810,7 +25810,7 @@ def refresh_information_attribution_layer(con):
             source_system="seed_wiki_article",
             confidence=0.86,
             evidence_text=row["summary"] or row["title"],
-            metadata={"article_type": row["article_type"]},
+            metadata={"article_type": row["article_type"], "attribution_basis": "heuristic_seed_from_summary", "human_review_status": "not_evidenced_by_seed", "actor_identity_status": "not_verified_by_seed"},
         )
         add_information_attribution(
             con,
@@ -25822,7 +25822,7 @@ def refresh_information_attribution_layer(con):
             source_system="seed_wiki_article",
             confidence=0.72,
             evidence_text=row["summary"] or row["title"],
-            metadata={"article_type": row["article_type"]},
+            metadata={"article_type": row["article_type"], "attribution_basis": "heuristic_seed_from_summary", "human_review_status": "not_evidenced_by_seed", "actor_identity_status": "not_verified_by_seed"},
         )
         add_information_derivation(
             con,

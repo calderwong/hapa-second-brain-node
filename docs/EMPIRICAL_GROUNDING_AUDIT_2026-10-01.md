@@ -100,3 +100,22 @@ pass remains 17 Wiki pages and 603 links. Raw/private history remains unreviewed
 Second-pass source navigation: [API evidence limits](API.md),
 [registered attribution source](../wiki_articles/actor-attribution-and-avatar-memory-protocol.md),
 [owning generator and seed](../second_brain.py).
+
+## Named investigation closure
+
+Read-only scope counted: 142 seeded article attributions across 71 targets;
+104 generic article ranking rows; 139,939 source claims. No historical rows
+rewritten. Future seed metadata now identifies its heuristic basis and missing
+review/identity verification. Precise additive owner migration proposed, requiring
+review of schema and historical retrieval semantics before live application.
+Capability investigation traces three representative manifest/profile outputs and
+a real manifest consumer; original generator remains unrecovered with explicit
+recovery/reconstruction acceptance steps, not a generic open-ended task.
+
+Follow-through checks: AST confirms exactly two future article attribution
+seed calls carry heuristic/review/identity markers; disposable in-memory owner
+writer fixture preserves metadata. Syntax, deep health, capabilities and dry-run
+smoke passed (run `hapa_second_brain_smoke:f40c379e0fae579b`). Mode=ro blast-radius query returned
+214,158 broad attributions,78,784 memory-state rows and71 derivations.
+Targeted142 seeded article rows have zero orphan targets. Both tasks now have
+precise descriptions/acceptance criteria; status remains backlog, no fake approval.
