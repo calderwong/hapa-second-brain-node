@@ -1,0 +1,149 @@
+"""Isolated native-schema fixtures; no live storage, services, or processes."""
+import copy
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+import node_registration as n
+
+
+class RegistrationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(prefix='hapa-node-registration-test-')
+        self.root=Path(self.tmp.name).resolve();self.db=self.root/'owner.db';self.wiki=self.root/'wiki'
+        self.page=self.wiki/'Nodes/Existing/hapa-emoji-keyboard.md';self.page.parent.mkdir(parents=True)
+        self.page.write_text('---\ntitle: Hapa Emoji Keyboard\nnode_id: hapa-emoji-keyboard\nstatus: prototype\n---\n\n# Hapa Emoji Keyboard\nOriginal source.\n')
+        self.manifest=self.root/'app/hapa-node.json';self.manifest.parent.mkdir()
+        self.manifest.write_text(json.dumps({'id':'hapa-emoji-keyboard','name':'Hapa Emoji Keyboard','intention':'Fast exact emoji copy','stage':'prototype'}))
+        with sqlite3.connect(self.db) as con:
+            con.execute('CREATE TABLE sources(source_id TEXT PRIMARY KEY,name TEXT,source_type TEXT,path TEXT,captured_at TEXT,imported_at TEXT,row_count INTEGER,metadata_json TEXT)')
+            con.execute("INSERT INTO sources VALUES ('hapa_wiki','Hapa Wiki Pages','filesystem',?,NULL,'original',123,'{}')",(str(self.wiki),))
+            con.execute('CREATE TABLE agent_notes(note_id TEXT PRIMARY KEY)')
+            for table,columns in n.NATIVE_COLUMNS.items():
+                if table=='item_fts':continue
+                definitions=[]
+                for col in columns:
+                    typ='INTEGER' if col in ('char_count','exposure_count','owned','topic_count','body_count','card_count') else 'REAL' if col in ('score','source_confidence') else 'TEXT'
+                    definitions.append(col+' '+typ+(' PRIMARY KEY' if col==n.NATIVE_TABLE_KEYS[table] else ''))
+                con.execute('CREATE TABLE '+table+' ('+','.join(definitions)+')')
+            con.execute("CREATE VIRTUAL TABLE item_fts USING fts5(item_id UNINDEXED,title,creator,description,topics,tokenize='porter unicode61')")
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,medium,title,title_norm,metadata_json,created_at,updated_at) VALUES ('old-item','hapa_wiki','Nodes/Existing/old.md','hapa_wiki_page','wiki','Original Node','original node','{}','old','old')")
+            con.execute("INSERT INTO content_texts(text_id,item_id,text_type,text,metadata_json,created_at) VALUES ('old-text','old-item','wiki_markdown','Never change this original source','{}','old')")
+            con.execute("INSERT INTO hapa_nodes(node_id,label,label_norm,node_type,item_id,source_path,description,created_at,updated_at) VALUES ('old-node','Original Node','original node','existing_node','old-item','Nodes/Existing/old.md','original','old','old')")
+            con.execute("INSERT INTO item_fts(rowid,item_id,title,creator,description,topics) VALUES (7,'old-item','Original Node','Hapa Wiki Pages','original','')")
+        self.request={'operationId':'node-register-1','nodeId':'hapa-emoji-keyboard','relativePath':'Nodes/Existing/hapa-emoji-keyboard.md',
+                      'sourceSha256':self.filehash(self.page),'manifestPath':str(self.manifest),'manifestSha256':self.filehash(self.manifest),
+                      'expectedRevision':0,'expectedDigest':None,'actor':{'actorId':'fixture','instanceId':'fixture-instance'}}
+        self.before=self.old_rows()
+
+    def tearDown(self):self.tmp.cleanup()
+    def filehash(self,p):return hashlib.sha256(p.read_bytes()).hexdigest()
+    def old_rows(self):
+        with sqlite3.connect(self.db) as c:
+            return {'sources':list(c.execute('SELECT * FROM sources')),
+                    'content_items':list(c.execute("SELECT * FROM content_items WHERE item_id='old-item'")),
+                    'content_texts':list(c.execute("SELECT * FROM content_texts WHERE text_id='old-text'")),
+                    'hapa_nodes':list(c.execute("SELECT * FROM hapa_nodes WHERE node_id='old-node'")),
+                    'item_fts':list(c.execute('SELECT rowid,* FROM item_fts WHERE rowid=7'))}
+    def assert_error(self,code,fn):
+        with self.assertRaises(n.RegistrationError) as caught:fn()
+        self.assertEqual(caught.exception.code,code)
+    def register(self,**changes):return n.run('register',{**self.request,**changes},self.db,True)
+
+    def test_default_dry_run_no_schema_or_data_writes(self):
+        before=self.db.read_bytes()
+        result=n.run('register',self.request,self.db)
+        self.assertFalse(result['applied']);self.assertEqual(result['planned']['hapa_nodes'],1)
+        self.assertEqual(before,self.db.read_bytes())
+
+    def test_native_registration_search_read_check_retry_and_preservation(self):
+        saved=self.register();record=saved['record']
+        self.assertEqual(record['itemId'],'hapa_wiki:ff049fac49c8b877')
+        self.assertEqual(record['derivedNodeId'],'hapa_node:905b9eec3bbe740c')
+        self.assertTrue(self.register()['idempotent'])
+        self.assertEqual(n.run('check',{'nodeId':self.request['nodeId']},self.db)['record'],record)
+        with sqlite3.connect(self.db) as con:
+            self.assertEqual(con.execute("SELECT item_id FROM item_fts WHERE item_fts MATCH 'emoji'").fetchone()[0],record['itemId'])
+            self.assertEqual(con.execute('SELECT count(*) FROM hapa_nodes').fetchone()[0],2)
+            self.assertEqual(con.execute('SELECT count(*) FROM '+n.TABLE).fetchone()[0],1)
+        self.assertEqual(self.before,self.old_rows())
+
+    def test_changed_source_refuses_before_any_mutation(self):
+        self.page.write_text(self.page.read_text()+'Changed unexpectedly.\n')
+        before=self.db.read_bytes()
+        self.assert_error('source_digest_changed',lambda:self.register())
+        self.assertEqual(before,self.db.read_bytes())
+
+    def test_changed_app_manifest_refuses_before_any_mutation(self):
+        manifest=json.loads(self.manifest.read_text());manifest['source_ref']={'revision':'new app release'}
+        self.manifest.write_text(json.dumps(manifest))
+        before=self.db.read_bytes()
+        self.assert_error('source_digest_changed',lambda:self.register())
+        self.assertEqual(before,self.db.read_bytes())
+
+    def test_unmanaged_source_collision_refuses(self):
+        with sqlite3.connect(self.db) as c:c.execute("UPDATE content_items SET external_id=? WHERE item_id='old-item'",(self.request['relativePath'],))
+        self.assert_error('unmanaged_source_collision',lambda:self.register())
+
+    def test_same_name_and_declared_namespace_collisions_refuse(self):
+        with sqlite3.connect(self.db) as c:c.execute("UPDATE hapa_nodes SET label_norm='hapa emoji keyboard' WHERE node_id='old-node'")
+        self.assert_error('unmanaged_node_or_name_collision',lambda:self.register())
+        with sqlite3.connect(self.db) as c:
+            c.execute("UPDATE hapa_nodes SET label_norm='original node' WHERE node_id='old-node'")
+            c.execute("UPDATE content_items SET metadata_json=? WHERE item_id='old-item'",(json.dumps({'frontmatter':{'node_id':'hapa_emoji_keyboard'}}),))
+        self.assert_error('unmanaged_declared_identity_collision',lambda:self.register())
+
+    def test_search_rowid_collision_refuses(self):
+        with sqlite3.connect(self.db) as c:c.execute('INSERT INTO item_fts(rowid,item_id,title) VALUES (?,?,?)',(n.fts_rowid('hapa_wiki:ff049fac49c8b877'),'unrelated-search-id','other'))
+        self.assert_error('search_identity_collision',lambda:self.register())
+
+    def test_append_source_revision_preserves_genesis_native_rows(self):
+        first=self.register();before_native=copy.deepcopy(first['record']['nativeProjection'])
+        self.page.write_text(self.page.read_text()+'\nNew source revision.\n')
+        request={**self.request,'operationId':'node-register-2','sourceSha256':self.filehash(self.page),
+                 'expectedRevision':1,'expectedDigest':first['head']['digest']}
+        second=n.run('register',request,self.db,True)
+        read=n.run('check',{'nodeId':self.request['nodeId']},self.db)
+        self.assertEqual(read['sourceRevision'],2);self.assertFalse(read['projectionCurrent'])
+        old=n.run('read',{'nodeId':self.request['nodeId'],'revision':1},self.db)
+        self.assertEqual(old['record'],first['record']);self.assertEqual(old['head'],second['head'])
+        self.assertEqual(self.register()['record'],first['record'])
+        with n.database(self.db) as c:n.native_rows(c,before_native)
+        self.assertEqual(self.before,self.old_rows())
+
+    def test_changed_operation_and_stale_revision_refuse(self):
+        self.register()
+        self.assert_error('operation_id_reused_with_changed_payload',lambda:self.register(expectedRevision=1))
+        self.assert_error('revision_conflict',lambda:self.register(operationId='concurrent-register'))
+
+    def test_output_limit_rolls_back_native_and_fts_and_schema(self):
+        before=self.db.read_bytes()
+        self.assert_error('output_transport_limit',lambda:n.run('register',self.request,self.db,True,output_limit=100))
+        self.assertEqual(before,self.db.read_bytes())
+
+    def test_guards_drift_and_connection_write_boundary(self):
+        saved=self.register()
+        with n.database(self.db,True) as c:
+            for sql in ("UPDATE content_items SET title='bad'",'DELETE FROM hapa_nodes','DELETE FROM item_fts',"INSERT INTO sources(source_id) VALUES ('bad')",'DROP TABLE content_items'):
+                with self.assertRaises(sqlite3.DatabaseError):c.execute(sql)
+        with sqlite3.connect(self.db) as c:
+            with self.assertRaises(sqlite3.IntegrityError):c.execute('DELETE FROM '+n.TABLE)
+            c.execute('UPDATE hapa_nodes SET description=? WHERE node_id=?',('external drift',saved['record']['derivedNodeId']))
+        self.assert_error('native_projection_drift',lambda:n.run('read',{'nodeId':self.request['nodeId']},self.db))
+
+    def test_missing_guard_fails_closed(self):
+        self.register()
+        with sqlite3.connect(self.db) as c:c.execute('DROP TRIGGER node_registration_no_update')
+        self.assert_error('immutable_guard_missing_or_changed',lambda:n.run('read',{'nodeId':self.request['nodeId']},self.db))
+
+    def test_source_paths_and_identity_must_match(self):
+        self.assert_error('wiki_existing_node_path_required',lambda:self.register(relativePath='Nodes/Existing/../../secret.md'))
+        self.assert_error('native_node_identity_mismatch',lambda:self.register(nodeId='other-node'))
+        link=self.root/'linked/hapa-node.json';link.parent.mkdir();link.symlink_to(self.manifest)
+        self.assert_error('source_symlink_or_relative_path_refused',lambda:self.register(manifestPath=str(link)))
+
+
+if __name__=='__main__':unittest.main()
