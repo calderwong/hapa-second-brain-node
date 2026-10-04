@@ -87,7 +87,9 @@ database, model, service, Avatar, or automatic story-knowledge hydration is crea
 route for Canon, Memory, Development and Lore. Avatar Builder and Writer’s Room
 read the same revisioned head; personal agent memories and native Builder Mind
 remain separate. `python3 -E -s -B character_memory.py capabilities` describes
-finite read/save/history/provision operations and explicit local access.
+finite, source-attributed character revisions, historical reads and Writer project
+checkpoints with explicit local access. V2 removes the former per-layer and total
+history quotas; configurable transport resource budgets remain separate.
 
 ## Ownership and safety
 

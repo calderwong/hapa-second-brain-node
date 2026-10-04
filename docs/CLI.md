@@ -199,3 +199,12 @@ private namespace/provisioner grant and default to dry-run. See
 `python3 -E -s -B character_memory.py capabilities` describes the exact-ID
 `read`, `save`, `history` and `provision` owner route. Saves use revision/digest
 conflict checks and default to dry-run. See [contract and limits](CHARACTER_MEMORY.md).
+
+## Character history v2 and Writer checkpoints
+
+`character_memory.py` adds exact revision/as-of reads, metadata history pages,
+selected hash-chain verification and append-only Writer project checkpoints.
+New writes require structured sources and provenance. See
+[the v2 owner contract](CHARACTER_MEMORY.md) for request envelopes, strict restores,
+project grants and configurable transport budgets; no per-layer or lifetime
+history authoring quota remains. The v1 source guide is preserved alongside it.
