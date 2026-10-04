@@ -186,3 +186,10 @@ rows. Do not run a global `index-v2` after this scoped path.
 `python3 second_brain.py context-pack --manifest` describes the bounded,
 read-only purpose-shaped pack compiler. Private reads require `--access-file`
 and an authorized exact namespace. See [usage and limits](CONTEXT_PACKS.md).
+
+## Independent logical agent memories
+
+`python3 -B agent_memory.py capabilities` describes the bounded `provision`,
+`append`, `status` and author-only `context` commands. Writes require an explicit
+private namespace/provisioner grant and default to dry-run. See
+[exact contract and limits](AGENT_MEMORY.md); no service or schema migration is needed.

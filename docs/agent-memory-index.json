@@ -1,0 +1,7 @@
+{
+  "contract": "hapa.protocol-index/v1",
+  "owner": "hapa-second-brain",
+  "documents": [
+    {"slug": "hapa-agent-memory-owner-v1", "title": "Logical agent memory owner CLI and story knowledge boundaries", "path": "docs/AGENT_MEMORY.md"}
+  ]
+}

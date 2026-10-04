@@ -74,6 +74,13 @@ Private HTTP requires explicit access configuration; starting the service does
 not grant it. The [snapshot inspector](http://127.0.0.1:8767/context-packs.html)
 is a view, not proof of access or source freshness.
 
+## Independent logical agent memories
+
+[Agent memory owner CLI](docs/AGENT_MEMORY.md) provisions exact, explicitly granted
+namespaces in the existing notes store. `python3 -B agent_memory.py capabilities`
+describes finite dry-run/apply writes and author-only context retrieval. No new
+database, model, service, Avatar, or automatic story-knowledge hydration is created.
+
 ## Ownership and safety
 
 Hapa remains First Pass / Prototype Stage except explicitly bounded releases.

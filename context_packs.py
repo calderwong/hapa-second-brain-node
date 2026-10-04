@@ -114,22 +114,28 @@ def load_notes(db, binding, namespace):
         if denied:
             predicate += " AND note_id NOT IN (" + ",".join("?" for _ in denied) + ")"
         params = [namespace, *denied]
+        columns = {r[1] for r in con.execute("PRAGMA table_info(agent_notes)")}
+        source_columns = [f for f in ("note_id", "body_md", "provenance_json", "created_at", "agent_name", "note_type") if f in columns]
+        source_bytes_sql = "+".join("coalesce(length(cast(" + f + " AS blob)),0)" for f in source_columns)
         count, total_size = con.execute(
-            "SELECT count(*),coalesce(sum(length(cast(body_md AS blob))+length(cast(provenance_json AS blob))),0) "
+            "SELECT count(*),coalesce(sum(" + source_bytes_sql + "),0) "
             "FROM agent_notes WHERE " + predicate, params).fetchone()
         if count > MAX_ROWS or total_size > MAX_SOURCE_BYTES:
             raise PackError("source_ceiling_requires_pagination")
+        # Older Living Rings fixture/source projections need only four fields;
+        # managed owner records additionally require both row attribution fields.
+        attribution_columns = ("agent_name" if "agent_name" in columns else "NULL AS agent_name") + "," + ("note_type" if "note_type" in columns else "NULL AS note_type")
         rows = con.execute(
-            "SELECT note_id,body_md,provenance_json,created_at FROM agent_notes "
+            "SELECT note_id,body_md,provenance_json,created_at," + attribution_columns + " FROM agent_notes "
             "WHERE " + predicate + " ORDER BY created_at,note_id LIMIT ?",
             [*params, MAX_ROWS + 1]).fetchall()
         if len(rows) > MAX_ROWS:
             raise PackError("source_ceiling_requires_pagination")
-        size = sum(len(str(cell).encode()) for row in rows for cell in row)
+        size = sum(len(str(cell).encode()) for row in rows for cell in row if cell is not None)
         if size > MAX_SOURCE_BYTES:
             raise PackError("source_byte_ceiling")
         records, invalid = [], 0
-        for note_id, body_md, provenance_json, created_at in rows:
+        for note_id, body_md, provenance_json, created_at, agent_name, note_type in rows:
             try:
                 provenance = json.loads(provenance_json)
                 record = provenance["record"]
@@ -153,6 +159,11 @@ def load_notes(db, binding, namespace):
                     "Sources: " + "; ".join(s["ref"] for s in record["sources"]))
                 if body_md != rendered:
                     raise ValueError()
+                if provenance.get("manager") == "hapa.agent-memory/v1":
+                    expected_id = "note:" + hashlib.sha256((namespace + "\0" + provenance["record_sha256"]).encode()).hexdigest()[:32]
+                    if (provenance.get("identity") != namespace or note_id != expected_id or
+                            agent_name != record["instance_id"] or note_type != record["kind"]):
+                        raise ValueError()
                 # Body is the exact owner-stored record body, not a fresh summary.
                 records.append({"id": note_id, "namespace": namespace,
                     "revision": digest({"body_md": body_md, "provenance": provenance}),
