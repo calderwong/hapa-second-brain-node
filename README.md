@@ -81,6 +81,14 @@ namespaces in the existing notes store. `python3 -B agent_memory.py capabilities
 describes finite dry-run/apply writes and author-only context retrieval. No new
 database, model, service, Avatar, or automatic story-knowledge hydration is created.
 
+## Shared character authoring layers
+
+[Character layers](docs/CHARACTER_MEMORY.md) are a separate exact-Avatar-ID owner
+route for Canon, Memory, Development and Lore. Avatar Builder and Writer’s Room
+read the same revisioned head; personal agent memories and native Builder Mind
+remain separate. `python3 -E -s -B character_memory.py capabilities` describes
+finite read/save/history/provision operations and explicit local access.
+
 ## Ownership and safety
 
 Hapa remains First Pass / Prototype Stage except explicitly bounded releases.

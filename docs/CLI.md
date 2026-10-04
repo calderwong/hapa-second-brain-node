@@ -193,3 +193,9 @@ and an authorized exact namespace. See [usage and limits](CONTEXT_PACKS.md).
 `append`, `status` and author-only `context` commands. Writes require an explicit
 private namespace/provisioner grant and default to dry-run. See
 [exact contract and limits](AGENT_MEMORY.md); no service or schema migration is needed.
+
+## Shared character layers
+
+`python3 -E -s -B character_memory.py capabilities` describes the exact-ID
+`read`, `save`, `history` and `provision` owner route. Saves use revision/digest
+conflict checks and default to dry-run. See [contract and limits](CHARACTER_MEMORY.md).
