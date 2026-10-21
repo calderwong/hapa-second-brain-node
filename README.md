@@ -25,6 +25,36 @@ This shorter entry was introduced on 2026-09-26 after the onboarding pilot.
 The **complete prior README remains in [REFERENCE.md](REFERENCE.md)**, preserving
 examples and history. Those examples do not override current source or gates.
 
+## Setup and prerequisites
+
+Use this checkout's Python 3 interpreter and source modules for the owner CLI
+and API. The [node manifest](hapa-node.json) describes the separate Python
+runtime and Electron shell; [package.json](package.json) and its lockfile
+describe desktop tooling. Node/Electron dependencies are not a prerequisite
+for reading source documentation or invoking the Python protocol catalog.
+Optional import, media, training and tool-backed commands have their own
+dependencies and task gates; basic setup does not authorize them.
+
+Resolve existing data before a command that opens the corpus. The source uses
+`HAPA_SECOND_BRAIN_DB` first, then `HAPA_SECOND_BRAIN_DATA_ROOT/live/` and the
+local `hapa_second_brain.db` fallback. Article and export roots can also be
+configured separately. Do not copy, initialize, rebuild or switch databases to
+make a command succeed. See the [data boundary](docs/DATA_BOUNDARY.md) and
+[service recovery](docs/LOCAL_SERVICE_RECOVERY.md).
+
+For a bounded read-only protocol lookup when HTTP is unavailable, the
+[scoped catalog](docs/PROTOCOL_CATALOG.md) accepts an explicit source manifest
+and requires the existing configured DB. Its default dry-run and `--check`
+use query-only access without the legacy schema/build path. That is a narrower
+operation than assuming all legacy CLI commands are non-mutating.
+
+Preparing the optional desktop wrapper with `npm ci` installs its locked
+dependencies and may download Electron; do that only for an authorized desktop
+task in the chosen environment. `npm start` launches a backend child and can
+trigger database creation if the intended DB is absent. Verify the existing
+DB and current stop/privacy controls first. Neither dependency installation nor
+desktop startup is required for this documentation update.
+
 ## Local UI and API
 
 Pilot-owned Apple Notes now have a separate private source collection, revision
