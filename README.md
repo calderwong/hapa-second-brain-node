@@ -25,6 +25,23 @@ This shorter entry was introduced on 2026-09-26 after the onboarding pilot.
 The **complete prior README remains in [REFERENCE.md](REFERENCE.md)**, preserving
 examples and history. Those examples do not override current source or gates.
 
+## Prerequisites and local setup
+
+Use this checkout's Python 3 environment with SQLite support for the owner CLI
+and browser service. The core entry uses Python standard-library modules; the
+optional Electron desktop shell has separate Node/npm development dependencies
+in [package.json](package.json). A desktop dependency install is not required
+just to inspect source documentation.
+
+Before running owner commands, resolve the existing configured private database
+and article/data roots from the [data boundary](docs/DATA_BOUNDARY.md). Source
+clones do not contain the private corpus. Do not create a new database, run a
+build/import or copy private data into a source checkout to make it look ready.
+The [recovery guide](docs/LOCAL_SERVICE_RECOVERY.md) explains the missing-database
+side effect and the explicit loopback startup path. Use the commands below only
+against the verified intended owner; setup does not release privacy or worker
+holds.
+
 ## Local UI and API
 
 Pilot-owned Apple Notes now have a separate private source collection, revision
