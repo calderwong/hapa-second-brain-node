@@ -208,3 +208,14 @@ New writes require structured sources and provenance. See
 [the v2 owner contract](CHARACTER_MEMORY.md) for request envelopes, strict restores,
 project grants and configurable transport budgets; no per-layer or lifetime
 history authoring quota remains. The v1 source guide is preserved alongside it.
+
+
+## Scoped emoji and node owners
+
+`python3 -E -s -B emoji_memory.py capabilities` is DB-free. Explicit emoji read/
+write and frozen import contracts are in [EMOJI_MEMORY.md](EMOJI_MEMORY.md).
+`python3 -E -s -B node_registration.py --help` describes the separate query-only
+registration dry run and explicit apply; see [NODE_REGISTRATION.md](NODE_REGISTRATION.md).
+These standalone modules do not modify the legacy `second_brain.py` parser or
+create automatic HTTP/UI integration. Use the existing DB; no broad import or
+refresh is needed. [Source review limits](LOCAL_GIT_REVIEW_2026-10-22.md).

@@ -153,3 +153,14 @@ After code changes, follow AGENTS verification: syntax check, deep health,
 capabilities and dry-run smoke. Documentation-only changes use link/source and
 exact retrieval checks. Report partial failures truthfully. Preserve unrelated
 work and commit source-safe changes; a commit is not permission to publish.
+
+
+## Additive local owner CLIs
+
+[Emoji identities and memory](docs/EMOJI_MEMORY.md) preserve exact sequences and
+source-attributed append-only definitions. [Scoped node registration](docs/NODE_REGISTRATION.md)
+preserves native discovery records and appends source revisions. Both require
+explicit local invocation against the existing owner database; viewing does not
+write. [The October 22 source review](docs/LOCAL_GIT_REVIEW_2026-10-22.md) records
+28 passing isolated tests, one skipped full-catalog check and live-integration
+limits. Neither route supplies a new HTTP/UI surface or permission grant.
