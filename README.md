@@ -164,3 +164,8 @@ explicit local invocation against the existing owner database; viewing does not
 write. [The October 22 source review](docs/LOCAL_GIT_REVIEW_2026-10-22.md) records
 28 passing isolated tests, one skipped full-catalog check and live-integration
 limits. Neither route supplies a new HTTP/UI surface or permission grant.
+
+[Explicit research withdrawal](docs/RESEARCH_WITHDRAWAL.md) replaces an exact
+Dreamer research article/search projection with an attributed notice while
+retaining native revision history. It is an explicit local owner CLI, not erasure
+or automatic source-policy synchronization.
