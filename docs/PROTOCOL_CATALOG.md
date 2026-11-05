@@ -54,3 +54,42 @@ mean all private corpus enrichment, prototype docs or ecosystem state is current
 
 Verification: `python3 -B -m unittest -v test_protocol_catalog` exercises dry-run,
 immutable history, exact search, idempotence, conflicts, path bounds and rollback.
+
+## Cited research documents — November 4 extension
+
+An explicitly selected document may set `article_type: research`. It remains a
+private, source-owned research projection, never a protocol/canon approval. The
+manifest must include exact `provenance` fields: `record_owner` matching manifest
+owner, `record_id`, positive integer `revision`, 64-hex `record_digest`, `run_id`,
+`author`, 1–64 `source_refs`, `visibility: local-private`, and
+`truth_status: authored_research_not_canon`. Unknown fields refuse. Body Markdown
+must retain cited evidence/inference, contrary findings and limitations; the
+indexer preserves them but does not independently assess their truth.
+
+Default protocol documents retain their previous digest and behavior. Research
+uses the same bounded source loader, owner/source binding, immutable revision
+ledger and atomic article/FTS projection. Receipts additionally name article ID
+and type. Source changed/type tampering/unmanaged slug conflicts remain visible;
+`--check` verifies the exact source digest and FTS readback before an uncertain
+apply may be retried. No private raw corpus import, automatic mirror, model,
+background worker, network route or canon promotion is added.
+
+The extension passed ten isolated synthetic SQLite cases before installation.
+Scope is new Dreamer research slugs, not takeover of an existing article. The
+native DB remains authoritative. Owner transactions preserve old managed
+revisions; no whole-corpus copy is created for this small projection.
+Independent-device corpus recovery remains separately owned.
+
+Live qualification: Dreamer delivered one 10,232-byte cited research document
+through this owner CLI on November 4. A separate fresh-process check matched the
+exact article/revision/body and search projection; one apply and two checks took
+0.140s, 0.207s and 0.122s respectively. Six Dreamer integration fixtures additionally
+qualify ambiguity reconciliation, bounded attempts, drift, source restriction
+and foreign-slug conflict. These do not qualify native retraction or independent
+recovery. The ten catalog tests passed again after installation.
+
+The legacy deep-health/capabilities/smoke gates were not invoked for this isolated
+CLI extension: they open the live corpus through the WAL-setting legacy connect
+path; smoke also probes Overwind with fallback execution. No legacy module or
+desktop behavior changed. Scoped catalog tests, syntax checks and the exact live
+owner readback are the performed qualification; broader owner health is unprobed.

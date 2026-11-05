@@ -55,6 +55,27 @@ def load_documents(root, manifest):
             raise ValueError("empty document")
         metadata = {"manager": CONTRACT, "owner": data["owner"], "source_root": str(root),
                     "source_path": rel.as_posix(), "body_sha256": sha(body)}
+        article_type=d.get('article_type','protocol')
+        if article_type not in {'protocol','research'}:
+            raise ValueError('unsupported scoped article type')
+        if article_type=='research':
+            provenance=d.get('provenance')
+            if not isinstance(provenance,dict):raise ValueError('research provenance required')
+            for field,limit in [('record_owner',100),('record_id',200),('run_id',200),('author',200)]:
+                if not isinstance(provenance.get(field),str) or not 1<=len(provenance[field].strip())<=limit:
+                    raise ValueError('invalid research '+field)
+            if provenance['record_owner']!=data['owner'] or type(provenance.get('revision')) is not int or provenance['revision']<1:
+                raise ValueError('research owner/revision mismatch')
+            if not re.fullmatch(r'[a-f0-9]{64}',provenance.get('record_digest','')):
+                raise ValueError('exact research record digest required')
+            refs=provenance.get('source_refs')
+            if not isinstance(refs,list) or not 1<=len(refs)<=64 or any(not isinstance(ref,str) or not 1<=len(ref)<=240 for ref in refs):
+                raise ValueError('bounded research source references required')
+            if provenance.get('visibility')!='local-private' or provenance.get('truth_status')!='authored_research_not_canon':
+                raise ValueError('research privacy and non-canon state required')
+            allowed={'record_owner','record_id','run_id','author','revision','record_digest','source_refs','visibility','truth_status'}
+            if set(provenance)!=allowed:raise ValueError('unknown research provenance fields')
+            metadata.update(article_type='research',provenance=provenance)
         digest = sha(json.dumps([slug, title, body, metadata], sort_keys=True, ensure_ascii=False))
         result.append({"slug": slug, "title": title, "body": body, "metadata": metadata,
                        "digest": digest, "article_id": "article:" + hashlib.sha1(slug.encode()).hexdigest()[:16]})
@@ -74,6 +95,8 @@ def sync(con, documents, apply=False):
             old = con.execute("SELECT * FROM wiki_articles WHERE slug=?", (doc["slug"],)).fetchone()
             if old:
                 meta = json.loads(old["related_json"] or "{}")
+                if old['article_type']!=meta.get('article_type','protocol'):
+                    raise ValueError('projection type changed outside protocol manager: '+doc['slug'])
                 if (meta.get("manager"),meta.get("owner"),meta.get("source_root"),meta.get("source_path")) != (
                     CONTRACT,doc["metadata"]["owner"],doc["metadata"]["source_root"],doc["metadata"]["source_path"]):
                     raise ValueError("unmanaged slug or source ownership conflict: " + doc["slug"])
@@ -102,14 +125,16 @@ def sync(con, documents, apply=False):
                     continue
                 now = datetime.now(timezone.utc).isoformat()
                 meta = {**d["metadata"], "digest": d["digest"]}
-                summary = "Source-owned protocol; consult source revision, current task authority and explicit limitations."
+                article_type=d['metadata'].get('article_type','protocol')
+                summary = ("Source-owned research; preserve cited evidence, inference, limitations and contrary findings. Not canon or independent verification."
+                           if article_type=='research' else "Source-owned protocol; consult source revision, current task authority and explicit limitations.")
                 con.execute("INSERT OR IGNORE INTO protocol_document_revisions VALUES (?,?,?,?,?,?,?)",
                             (d["digest"],d["slug"],meta["owner"],d["title"],d["body"],json.dumps(meta),now))
                 con.execute("""INSERT INTO wiki_articles VALUES (?,?,?,?,?,?,?,?,?)
                     ON CONFLICT(slug) DO UPDATE SET title=excluded.title, article_type=excluded.article_type,
                     summary=excluded.summary, body_md=excluded.body_md, related_json=excluded.related_json,
                     updated_at=excluded.updated_at""",
-                    (d["article_id"],d["slug"],d["title"],"protocol",summary,d["body"],json.dumps(meta),now,now))
+                    (d["article_id"],d["slug"],d["title"],article_type,summary,d["body"],json.dumps(meta),now,now))
                 con.execute("DELETE FROM article_fts WHERE article_id=?",(d["article_id"],))
                 con.execute("INSERT INTO article_fts(article_id,title,summary,body_md) VALUES (?,?,?,?)",
                             (d["article_id"],d["title"],summary,d["body"]))
@@ -118,7 +143,7 @@ def sync(con, documents, apply=False):
                     raise ValueError("owner readback mismatch")
         con.commit()
         return {"ok": True,"contract":CONTRACT,"applied":apply,"changed":sum(c for _,c in plans),
-                "documents":[{"slug":d["slug"],"revision":d["digest"],"body_sha256":d["metadata"]["body_sha256"],
+                "documents":[{"slug":d["slug"],"article_id":d['article_id'],"article_type":d['metadata'].get('article_type','protocol'),"revision":d["digest"],"body_sha256":d["metadata"]["body_sha256"],
                               "bytes":len(d["body"].encode()),"changed":c} for d,c in plans]}
     except BaseException:
         con.rollback()

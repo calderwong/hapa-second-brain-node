@@ -75,4 +75,36 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(self.con.execute('SELECT count(*) FROM wiki_articles').fetchone()[0],0)
         self.assertFalse(self.con.execute("SELECT name FROM sqlite_master WHERE name='protocol_document_revisions'").fetchone())
 
+    def research(self):
+        data=json.loads(self.manifest.read_text())
+        data['documents'][0].update(article_type='research',provenance={
+            'record_owner':'test-owner','record_id':'record:fixture','revision':1,
+            'record_digest':'a'*64,'run_id':'research:fixture','author':'Fixture researcher',
+            'source_refs':['ev:fixture'],'visibility':'local-private','truth_status':'authored_research_not_canon'})
+        self.manifest.write_text(json.dumps(data))
+        return data
+
+    def test_research_preserves_type_provenance_history_and_exact_replay(self):
+        self.research();docs=self.docs();result=sync(self.con,docs,True)
+        row=self.con.execute('SELECT article_type,related_json FROM wiki_articles').fetchone()
+        self.assertEqual(row[0],'research');self.assertEqual(json.loads(row[1])['provenance']['record_digest'],'a'*64)
+        self.assertEqual(result['documents'][0]['article_type'],'research')
+        self.assertEqual(sync(self.con,self.docs())['changed'],0)
+        self.assertEqual(sync(self.con,self.docs(),True)['changed'],0)
+        self.assertEqual(self.con.execute('SELECT count(*) FROM protocol_document_revisions').fetchone()[0],1)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM article_fts WHERE article_fts MATCH 'Useful'").fetchone()[0],1)
+
+    def test_research_missing_or_forged_provenance_refused(self):
+        data=self.research()
+        for field,value in [('record_owner','different-owner'),('source_refs',[]),('record_digest','not-a-digest'),('truth_status','canon'),('revision',True)]:
+            bad=json.loads(json.dumps(data));bad['documents'][0]['provenance'][field]=value
+            self.manifest.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):self.docs()
+        self.assertEqual(self.con.execute('SELECT count(*) FROM wiki_articles').fetchone()[0],0)
+
+    def test_outside_article_type_edit_is_visible_conflict(self):
+        self.research();sync(self.con,self.docs(),True)
+        self.con.execute("UPDATE wiki_articles SET article_type='protocol'");self.con.commit()
+        with self.assertRaisesRegex(ValueError,'type changed'):sync(self.con,self.docs())
+
 if __name__=='__main__': unittest.main()
