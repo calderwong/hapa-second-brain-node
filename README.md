@@ -169,3 +169,10 @@ limits. Neither route supplies a new HTTP/UI surface or permission grant.
 Dreamer research article/search projection with an attributed notice while
 retaining native revision history. It is an explicit local owner CLI, not erasure
 or automatic source-policy synchronization.
+
+## Mesh Avatar authoring knowledge
+
+[The image-to-puppet discovery guide](docs/MESH_AVATAR_AUTHORING.md) routes to
+the source-revisioned Bella/Stella/Red lessons, authoring skill, prompt recipes,
+local-vision review and Builder handoff. Use scoped article retrieval; no media
+mirror or broad refresh is needed.
