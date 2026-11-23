@@ -74,3 +74,15 @@ are capped at350KB; oversized mandatory sources fail explicitly. Results retain
 owner revision, policy digest, source assertions and permitted-only omission
 counts. External citations are not freshly revalidated. Harness must separately
 apply its exact tokenizer budget and recheck dependencies at action boundaries.
+
+
+### Exact-reference retrieval — 2026-11-23
+
+Context ranking v2 prioritizes an exact stable record/content/legacy-object ID
+explicitly present in the query, then the existing length-normalized lexical
+score. Identifier boundaries prevent prefix matches. Short labels are not treated
+as stable IDs. Current-record, tombstone, visibility, role and namespace checks
+still run first; mentioning an ID never grants access. Mandatory context and
+transport bounds are unchanged. This fixes a Harness preflight where generic
+request wording displaced the explicitly named permitted source. The source head
+and retained assertions are unchanged; no archive import or service restart.

@@ -217,7 +217,7 @@ def execute(con,command,r,b,apply=False):
           ORDER BY sequence LIMIT 2001''',(nid,)).fetchall()
         if len(rows)>2000:raise CharacterError('context_candidate_bound')
         terms={v for v in re.findall(r'[\w-]+',r['query'].casefold()) if len(v)>2 and v not in {'the','and','that','this','what','with','from','have','your','about','for','are','you'}}
-        mandatory=[];ranked=[]
+        mandatory=[];ranked=[];query_text=r['query'].casefold()
         for row in rows:
             item=record(con,row)
             if item['change_type']=='tombstone' or not readable(con,item,ns,b):continue
@@ -228,11 +228,20 @@ def execute(con,command,r,b,apply=False):
             # Length-normalized lexical evidence avoids a long omnibus journal
             # exhausting the transport budget ahead of concise relevant records.
             score=sum(min(body.count(term),8) for term in terms)/max(1,len(body)**0.5)
-            if score:ranked.append((score,item['sequence'],item))
-        ranked.sort(key=lambda v:(-v[0],-v[1],v[2]['record_id']))
+            # A named stable source reference outranks incidental query words.
+            # Permission filtering already ran; a reference never grants access.
+            refs=[item['record_id']]
+            legacy=item['content'].get('legacy_value')
+            if isinstance(legacy,dict):refs.append(legacy.get('id'))
+            refs.append(item['content'].get('id'))
+            reference=any(isinstance(ref,str) and len(ref)>=8 and
+                          re.search(r'(?<![\w-])'+re.escape(ref.casefold())+r'(?![\w-])',query_text)
+                          for ref in refs)
+            if score or reference:ranked.append((bool(reference),score,item['sequence'],item))
+        ranked.sort(key=lambda v:(-v[0],-v[1],-v[2],v[3]['record_id']))
         selected=[];used=len(canonical(mandatory).encode())
         if used>350000:raise CharacterError('mandatory_context_transport_overflow')
-        for _,_,item in ranked[:r['limit']]:
+        for _,_,_,item in ranked[:r['limit']]:
             size=len(canonical(item).encode())
             if used+size>350000:continue
             selected.append(item);used+=size
@@ -240,7 +249,7 @@ def execute(con,command,r,b,apply=False):
                 'source_watermark':head(con,nid),'access_policy':{'epoch':b['epoch'],'digest':digest(b),'view':b['view']},
                 'mandatory_records':mandatory,'records':selected,
                 'omissions':{'eligible_unselected':len(ranked)-len(selected),'scope':'permitted current records only'},
-                'selection_profile':'current-policy-then-length-normalized-lexical/v1','freshness':'transaction_snapshot',
+                'selection_profile':'current-policy-then-exact-reference-and-lexical/v2','freshness':'transaction_snapshot',
                 'canonical_owner':'hapa-second-brain','external_source_freshness':'not_revalidated; retained owner assertions'}
     if command in ('mount','query'):
         exact(r,('namespace_id','after_sequence','limit'),'read_request')

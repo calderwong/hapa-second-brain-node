@@ -127,6 +127,22 @@ class AvatarMemoryTests(unittest.TestCase):
         self.assertEqual(result['omissions']['eligible_unselected'],0)
         self.assertEqual(result['records'][0]['classification'],'inference')
 
+    def test_exact_reference_precedes_incidental_terms_without_bypassing_privacy(self):
+        self.provision_red()
+        a=self.append(self.request('target-record','target-op',content={'legacy_value':{'id':'context-falka-example-v1','publicSummary':'A specific source assertion.'}},visibility={**self.vis,'shared':False}))
+        self.append(self.request('distractor','distractor-op',a['head'],content={'text':'stored lore exact answer wording authority '*8}))
+        query={'namespace_id':'avatar:red','query':'In stored lore entry "context-falka-example-v1", return the exact answer wording, not authority.','limit':1}
+        result=self.call('context',query)
+        self.assertEqual([r['record_id'] for r in result['records']],['target-record'])
+        self.assertEqual(result['selection_profile'],'current-policy-then-exact-reference-and-lexical/v2')
+        shared=self.call('context',query,self.blue())
+        self.assertEqual([r['record_id'] for r in shared['records']],['distractor'])
+        self.assertNotIn('A specific source assertion',json.dumps(shared))
+        query['query']='Read target-record'
+        self.assertEqual(self.call('context',query)['records'][0]['record_id'],'target-record')
+        query['query']='In stored lore context-falka-example-v10 return exact answer wording authority'
+        self.assertEqual(self.call('context',query)['records'][0]['record_id'],'distractor')
+
     def test_dispute_preserves_original_in_current_projection(self):
         self.provision_red();first=self.append();dispute=self.request('dispute1','op2',first['head'],change_type='dispute',classification='dispute',related_records=['memory1'],content={'text':'Contested'})
         self.append(dispute);records=self.read()['records'];self.assertEqual(len(records),2);self.assertEqual(records[0]['classification'],'observation')
