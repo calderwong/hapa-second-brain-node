@@ -6,6 +6,7 @@ Builder character layers, export remotely, launch processes or deliver subscribe
 from datetime import datetime, timezone
 import json
 import os
+import re
 from pathlib import Path
 
 from agent_memory import bounded_json
@@ -207,6 +208,40 @@ def execute(con,command,r,b,apply=False):
         return {'ok':True,'contract':CONTRACT,'namespaces':result,'next_after':cursor if len(rows)>r['limit'] else None}
     ns=namespace(con,r.get('namespace_id'),b,write=command=='append')
     nid=ns['namespace_id']
+    if command=='context':
+        exact(r,('namespace_id','query','limit'),'context_request')
+        text(r['query'],'query',8000)
+        if type(r['limit']) is not int or not 1<=r['limit']<=50:raise CharacterError('invalid_page')
+        rows=con.execute(f'''SELECT r.* FROM {RECORDS} r WHERE namespace_id=?
+          AND sequence=(SELECT max(s.sequence) FROM {RECORDS} s WHERE s.namespace_id=r.namespace_id AND s.record_id=r.record_id)
+          ORDER BY sequence LIMIT 2001''',(nid,)).fetchall()
+        if len(rows)>2000:raise CharacterError('context_candidate_bound')
+        terms={v for v in re.findall(r'[\w-]+',r['query'].casefold()) if len(v)>2 and v not in {'the','and','that','this','what','with','from','have','your','about','for','are','you'}}
+        mandatory=[];ranked=[]
+        for row in rows:
+            item=record(con,row)
+            if item['change_type']=='tombstone' or not readable(con,item,ns,b):continue
+            pointer=item['content'].get('legacy_pointer')
+            if item['classification'] in ('hard_canon','commitment','correction') or pointer in ('/mind/personaAnchor','/mind/voiceGuide','/mind/weeklyJournalVoiceGuide'):
+                mandatory.append(item);continue
+            body=canonical(item['content']).casefold()
+            # Length-normalized lexical evidence avoids a long omnibus journal
+            # exhausting the transport budget ahead of concise relevant records.
+            score=sum(min(body.count(term),8) for term in terms)/max(1,len(body)**0.5)
+            if score:ranked.append((score,item['sequence'],item))
+        ranked.sort(key=lambda v:(-v[0],-v[1],v[2]['record_id']))
+        selected=[];used=len(canonical(mandatory).encode())
+        if used>350000:raise CharacterError('mandatory_context_transport_overflow')
+        for _,_,item in ranked[:r['limit']]:
+            size=len(canonical(item).encode())
+            if used+size>350000:continue
+            selected.append(item);used+=size
+        return {'ok':True,'contract':CONTRACT,'namespace':ns,'owner_revision':head(con,nid),
+                'source_watermark':head(con,nid),'access_policy':{'epoch':b['epoch'],'digest':digest(b),'view':b['view']},
+                'mandatory_records':mandatory,'records':selected,
+                'omissions':{'eligible_unselected':len(ranked)-len(selected),'scope':'permitted current records only'},
+                'selection_profile':'current-policy-then-length-normalized-lexical/v1','freshness':'transaction_snapshot',
+                'canonical_owner':'hapa-second-brain','external_source_freshness':'not_revalidated; retained owner assertions'}
     if command in ('mount','query'):
         exact(r,('namespace_id','after_sequence','limit'),'read_request')
         if type(r['after_sequence']) is not int or r['after_sequence']<0 or type(r['limit']) is not int or not 1<=r['limit']<=50:raise CharacterError('invalid_page')
@@ -308,12 +343,12 @@ def run(command,request,binding,db,apply=False,output_limit=MAX_OUTPUT):
 
 def main(argv=None):
     try:
-        parser=Parser(description=__doc__);parser.add_argument('command',choices=['capabilities','provision','append','lookup','discover','query','mount'])
+        parser=Parser(description=__doc__);parser.add_argument('command',choices=['capabilities','provision','append','lookup','discover','query','mount','context'])
         parser.add_argument('--access-file');parser.add_argument('--request',default='-')
         parser.add_argument('--db',default=os.environ.get('HAPA_SECOND_BRAIN_DB') or (str(Path(os.environ['HAPA_SECOND_BRAIN_DATA_ROOT'])/'live/hapa_second_brain.db') if os.environ.get('HAPA_SECOND_BRAIN_DATA_ROOT') else str(Path(__file__).parent/'hapa_second_brain.db')))
         modes=parser.add_mutually_exclusive_group();modes.add_argument('--apply',action='store_true');modes.add_argument('--dry-run',action='store_true')
         args=parser.parse_args(argv)
-        if args.command=='capabilities':result={'ok':True,'contract':CONTRACT,'owner':'hapa-second-brain','commands':['provision','append','lookup','discover','query','mount'],'default_shared_reads':True,'writes':'explicit owner grants','remote_export':False,'legacy_migration':'explicit source-backed imports only','subscriber_delivery':False}
+        if args.command=='capabilities':result={'ok':True,'contract':CONTRACT,'owner':'hapa-second-brain','commands':['provision','append','lookup','discover','query','mount','context'],'default_shared_reads':True,'writes':'explicit owner grants','remote_export':False,'legacy_migration':'explicit source-backed imports only','subscriber_delivery':False}
         else:
             if not args.access_file:raise CharacterError('access_file_required')
             result=run(args.command,load_request(args.request,MAX_INPUT),access(args.access_file),args.db,args.apply)

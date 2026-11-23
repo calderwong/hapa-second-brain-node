@@ -49,7 +49,7 @@ export is unsupported. This owner result is a source page, not yet the complete
 Harness token-budgeted composite Avatar mount pack or game observation adapter.
 
 CLI commands: `capabilities`, `provision`, `append`, `lookup`, `discover`, `query`,
-`mount`; `--access-file`, `--db`, `--request FILE|-`, `--apply`/default dry-run.
+`mount`, `context`; `--access-file`, `--db`, `--request FILE|-`, `--apply`/default dry-run.
 Use the installed owner source as the exact request schema. No endpoint/identity
 is guessed from a display name. The existing DB is required; no shadow DB is
 created. New two-table schema is transactionally initialized only by provisioning.
@@ -58,9 +58,19 @@ Finite process: one Python invocation, no children/network/retries/GUI/timers.
 SQLite lock3s, statement deadline10s; request256KiB/output512KiB checked before
 commit, content64KiB, page≤50. Namespace logical budget4KiB–64MiB includes each
 immutable record plus1KiB accounting overhead, not whole-DB physical WAL quotas.
-Qualification:17 serial disposable-schema tests,≤32MiB aggregate scratch,
+Qualification:18 serial disposable-schema tests,≤32MiB aggregate scratch,
 forecast<10s, no user deadline; temporary DB/journals are cleaned after close.
 No private corpus copy or permanent media mirror. Production shared reservations,
 independent backup, live migration and composite mount qualification remain open.
 
 Run `/usr/bin/python3 -E -s -B -m unittest test_avatar_memory -v`.
+
+`context` accepts exact namespace_id, query and limit (1–50). It filters current
+records and transitive dependencies under the current read policy before lexical
+ranking. Persona/voice anchors, hard canon, commitments and corrections remain
+mandatory. A 2,000-current-candidate bound refuses larger namespaces pending an
+owner index; it does not claim an incomplete scan is complete. Selected records
+are capped at350KB; oversized mandatory sources fail explicitly. Results retain
+owner revision, policy digest, source assertions and permitted-only omission
+counts. External citations are not freshly revalidated. Harness must separately
+apply its exact tokenizer budget and recheck dependencies at action boundaries.

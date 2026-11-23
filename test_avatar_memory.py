@@ -114,6 +114,19 @@ class AvatarMemoryTests(unittest.TestCase):
         self.append(self.request(op='erase',head=first['head'],change_type='tombstone',related_records=['memory1'],content={}))
         self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:red','operation_id':'op1'})
 
+    def test_context_keeps_mandatory_sources_and_filters_before_ranking(self):
+        self.provision_red()
+        first=self.append(self.request(content={'legacy_pointer':'/mind/personaAnchor','name':'Red'},visibility={**self.vis,'shared':True}))
+        second=self.append(self.request('private','private-op',first['head'],content={'text':'secret cobalt cobalt cobalt'},visibility={**self.vis,'shared':False}))
+        self.append(self.request('shared','shared-op',second['head'],content={'text':'cobalt harbor'},classification='inference'))
+        request={'namespace_id':'avatar:red','query':'Tell me about cobalt','limit':10}
+        result=self.call('context',request,self.blue())
+        self.assertEqual([i['record_id'] for i in result['mandatory_records']],['memory1'])
+        self.assertEqual([i['record_id'] for i in result['records']],['shared'])
+        self.assertNotIn('secret',json.dumps(result))
+        self.assertEqual(result['omissions']['eligible_unselected'],0)
+        self.assertEqual(result['records'][0]['classification'],'inference')
+
     def test_dispute_preserves_original_in_current_projection(self):
         self.provision_red();first=self.append();dispute=self.request('dispute1','op2',first['head'],change_type='dispute',classification='dispute',related_records=['memory1'],content={'text':'Contested'})
         self.append(dispute);records=self.read()['records'];self.assertEqual(len(records),2);self.assertEqual(records[0]['classification'],'observation')
