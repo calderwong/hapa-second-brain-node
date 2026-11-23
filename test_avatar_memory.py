@@ -91,6 +91,29 @@ class AvatarMemoryTests(unittest.TestCase):
         self.refusal('revision_conflict','append',self.request('stale','op3'),apply=True)
         self.refusal('operation_id_conflict','append',self.request(content={'text':'changed'}),apply=True)
 
+    def test_derived_content_rechecks_current_source_policy(self):
+        self.provision_red();first=self.append()
+        derived=self.append(self.request('summary','summary-op',first['head'],related_records=['memory1'],classification='inference'))
+        self.assertEqual(len(self.read(self.blue())['records']),2)
+        self.append(self.request(op='restrict-source',head=derived['head'],change_type='correct',related_records=['memory1'],visibility={**self.vis,'shared':False}))
+        self.assertEqual(self.read(self.blue())['records'],[])
+        self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:red','operation_id':'summary-op'},self.blue())
+        self.assertEqual(len(self.read()['records']),2)
+
+    def test_dependency_cycle_and_missing_external_namespace_fail_closed(self):
+        self.provision_red();first=self.append()
+        second=self.append(self.request('summary','summary-op',first['head'],related_records=['memory1']))
+        third=self.append(self.request(op='cycle',head=second['head'],change_type='correct',related_records=['memory1','summary']))
+        self.assertEqual(self.read()['records'],[])
+        ref={'owner':'hapa-second-brain','contract':m.CONTRACT,'namespace_id':'missing','id':'secret','revision':'1'}
+        self.append(self.request('remote-derived','remote-op',third['head'],sources=[ref]))
+        self.assertEqual(self.read()['records'],[])
+
+    def test_tombstone_revokes_historical_content(self):
+        self.provision_red();first=self.append()
+        self.append(self.request(op='erase',head=first['head'],change_type='tombstone',related_records=['memory1'],content={}))
+        self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:red','operation_id':'op1'})
+
     def test_dispute_preserves_original_in_current_projection(self):
         self.provision_red();first=self.append();dispute=self.request('dispute1','op2',first['head'],change_type='dispute',classification='dispute',related_records=['memory1'],content={'text':'Contested'})
         self.append(dispute);records=self.read()['records'];self.assertEqual(len(records),2);self.assertEqual(records[0]['classification'],'observation')

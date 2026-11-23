@@ -39,7 +39,12 @@ digest, freshness and omissions. Explicit exclusions and participant project,
 match and role restrictions apply before returned context/ranking; even an owner
 in a participant view cannot see a different role's memory. Historical lookup
 checks current visibility as well as the selected historical policy, so a later
-privacy correction cannot be bypassed with an old operation ID. Remote-provider
+privacy correction cannot be bypassed with an old operation ID. Tombstones revoke
+historical content reads. Linked same-namespace records and explicitly identified
+cross-namespace Avatar-memory sources recheck current access recursively (128
+node budget); missing sources, cycles and oversized graphs fail closed. Use
+source contract `hapa.avatar-memory/v1` and `namespace_id` for cross-namespace
+dependencies. Other owner citations are provenance, not verified remote grants. Remote-provider
 export is unsupported. This owner result is a source page, not yet the complete
 Harness token-budgeted composite Avatar mount pack or game observation adapter.
 
@@ -53,7 +58,7 @@ Finite process: one Python invocation, no children/network/retries/GUI/timers.
 SQLite lock3s, statement deadline10s; request256KiB/output512KiB checked before
 commit, content64KiB, page≤50. Namespace logical budget4KiB–64MiB includes each
 immutable record plus1KiB accounting overhead, not whole-DB physical WAL quotas.
-Qualification:14 serial disposable-schema tests,≤32MiB aggregate scratch,
+Qualification:17 serial disposable-schema tests,≤32MiB aggregate scratch,
 forecast<10s, no user deadline; temporary DB/journals are cleaned after close.
 No private corpus copy or permanent media mirror. Production shared reservations,
 independent backup, live migration and composite mount qualification remain open.

@@ -141,6 +141,35 @@ def permitted(value,ns,b):
     return True
 
 
+def readable(con,value,ns,b,seen=None,budget=None):
+    """Recheck current source policy before releasing derived content.
+
+    Related records are conservative same-namespace dependencies. Cross-namespace
+    Avatar references must identify their contract and exact namespace; other
+    owner references remain provenance, not a claim of checked remote access.
+    Cycles and oversized dependency graphs fail closed.
+    """
+    seen=set() if seen is None else seen
+    budget=[128] if budget is None else budget
+    key=(ns['namespace_id'],value['record_id'])
+    if key in seen or budget[0]<=0 or not permitted(value,ns,b):return False
+    budget[0]-=1;seen=seen|{key}
+    dependencies={(ns['namespace_id'],rid) for rid in value['related_records'] if rid!=value['record_id']}
+    for ref in value['sources']:
+        if ref.get('owner')=='hapa-second-brain' and ref.get('contract')==CONTRACT:
+            target=ref.get('namespace_id')
+            if not isinstance(target,str):return False
+            if (target,ref['id'])!=key:dependencies.add((target,ref['id']))
+    for target,rid in sorted(dependencies):
+        try:source_ns=namespace(con,target,b)
+        except CharacterError:return False
+        row=con.execute(f'SELECT * FROM {RECORDS} WHERE namespace_id=? AND record_id=? ORDER BY sequence DESC LIMIT 1',(target,rid)).fetchone()
+        if row is None:return False
+        source=record(con,row)
+        if source['change_type']=='tombstone' or not readable(con,source,source_ns,b,seen,budget):return False
+    return True
+
+
 def execute(con,command,r,b,apply=False):
     binding_check(b);finite_json(r)
     if not isinstance(r,dict):raise CharacterError('invalid_memory_request')
@@ -189,7 +218,7 @@ def execute(con,command,r,b,apply=False):
         items=[];cursor=r['after_sequence'];omissions=0
         for row in rows[:r['limit']]:
             cursor=row['sequence'];item=record(con,row)
-            if item['change_type']=='tombstone' or not permitted(item,ns,b):omissions+=1;continue
+            if item['change_type']=='tombstone' or not readable(con,item,ns,b):omissions+=1;continue
             items.append(item)
         return {'ok':True,'contract':CONTRACT,'namespace':ns,'owner_revision':head(con,nid),'records':items,
                 'source_watermark':head(con,nid),'access_policy':{'epoch':b['epoch'],'digest':digest(b),'view':b['view']},
@@ -201,7 +230,7 @@ def execute(con,command,r,b,apply=False):
         item=record(con,row) if row else None
         if item:
             latest=record(con,con.execute(f'SELECT * FROM {RECORDS} WHERE namespace_id=? AND record_id=? ORDER BY sequence DESC LIMIT 1',(nid,item['record_id'])).fetchone())
-            if not permitted(item,ns,b) or not permitted(latest,ns,b):raise CharacterError('record_access_denied')
+            if latest['change_type']=='tombstone' or not readable(con,item,ns,b) or not readable(con,latest,ns,b):raise CharacterError('record_access_denied')
         return {'ok':True,'contract':CONTRACT,'status':'committed' if item else 'not_found','record':item}
     if command!='append':raise CharacterError('unknown_memory_command')
     exact(r,('namespace_id','operation_id','expected_sequence','expected_digest','record_id','change_type',
