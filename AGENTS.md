@@ -87,3 +87,8 @@ npm start
 - Review the diff and keep databases, tokens, generated articles, raw evidence, manifests, and unrelated operator data out of Git.
 - Commit completed work before handoff unless the user explicitly asks for an uncommitted draft.
 - Use the repository's configured identity; never change global Git identity as part of a task.
+
+
+## Base Hapa Node Standard adoption
+
+Read [docs/HAPA_NODE.md](docs/HAPA_NODE.md) and [hapa-standard.json](hapa-standard.json) for the versioned Base Node target and current gaps. Keep the normative mirror byte-identical; local choices belong in the adoption record. Preserve actual identities, owner boundaries and the current selected implementation work. Do not infer conformance, live registration, memory ingestion or scheduler activation from these source files.

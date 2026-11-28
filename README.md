@@ -1,5 +1,10 @@
 # Hapa Second Brain
 
+## Base Hapa Node Standard
+
+This repository now carries the [Base Hapa Node Standard draft and local adoption record](docs/HAPA_NODE.md), including the seven pillars, common I/O Bar, conformance cases, and Second Brain update protocol. Status: **targeting; not assessed**. The source-only specification does not certify this node or activate registrations, telemetry export, or recurring jobs.
+
+
 <!-- HAPA_ECOSYSTEM_CONTEXT_START -->
 ## Hapa ecosystem context
 
@@ -337,3 +342,4 @@ Calder Wong unless a file or imported record states otherwise. Imported source
 records retain their original authorship and terms. No repository-wide license
 grant is currently declared; public source visibility does not grant access to
 the private corpus or permission to republish imported material.
+
