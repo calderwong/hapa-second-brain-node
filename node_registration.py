@@ -194,10 +194,10 @@ def check_collisions(con,node_id,item_id,derived_id,relative,label):
     check_declared_namespace(con,node_id)
     fail_unless(not con.execute('SELECT 1 FROM item_fts WHERE rowid=? OR item_id=?',(fts_rowid(item_id),item_id)).fetchone(),'search_identity_collision')
 
-def check_declared_namespace(con,node_id,existing_item=None):
+def check_declared_namespace(con,node_id,existing_items=()):
     # Check canonical declarations even if an older projection has another label.
     for row in con.execute("SELECT item_id,metadata_json FROM content_items WHERE source_system='hapa_wiki' AND external_id LIKE 'Nodes/%'"):
-        if row["item_id"]==existing_item:
+        if row["item_id"] in existing_items:
             continue
         try:meta=json.loads(row['metadata_json'] or '{}')
         except ValueError:raise RegistrationError('unreadable_existing_node_metadata')
@@ -209,15 +209,33 @@ def check_declared_namespace(con,node_id,existing_item=None):
             fail_unless(not declaration or normalize(str(declaration))!=normalize(node_id),'unmanaged_declared_identity_collision',{'itemId':row['item_id']})
 
 
-def existing_projection(con,item_id,node_id,relative,label):
+def existing_projection(con,item_id,node_id,relative,label,desktop_id=None):
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=?", (item_id,relative)).fetchone()
     nodes=con.execute("SELECT * FROM hapa_nodes WHERE item_id=? OR source_path=? OR label_norm=?", (item_id,relative,normalize(label))).fetchall()
+    nodes=[node for node in nodes if node['node_id']!=desktop_id]
     search=con.execute("SELECT rowid,* FROM item_fts WHERE item_id=?", (item_id,)).fetchall()
     fail_unless(item is not None and len(nodes)==1 and len(search)==1,'legacy_projection_ambiguous')
     node=nodes[0]
     fail_unless(node['node_id']==node_id and node['item_id']==item_id and node['source_path']==relative
                 and node['label_norm']==normalize(label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
     return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':dict(search[0])}
+
+
+def desktop_discovery(con,discovery_id,declared_id,source):
+    node=con.execute('SELECT * FROM hapa_nodes WHERE node_id=?',(discovery_id,)).fetchone()
+    relative='Nodes/In-Flight/Desktop/'+declared_id+'.md'
+    fail_unless(node is not None and node['node_type']=='hapa_node' and node['source_path']==relative
+                and node['label_norm']==normalize(source['label']),'desktop_discovery_binding_mismatch')
+    item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=? AND kind='hapa_node'",
+                     (node['item_id'],relative)).fetchone()
+    fail_unless(item is not None,'desktop_discovery_binding_mismatch')
+    metadata=json.loads(item['metadata_json'] or '{}')
+    manifest=metadata.get('manifest') if isinstance(metadata,dict) else None
+    fail_unless(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id'))==declared_id
+                and metadata.get('source_origin')=='desktop_node_scan'
+                and metadata.get('manifest_path')==source['manifestPath']
+                and metadata.get('path')==str(Path(source['manifestPath']).parent),'desktop_discovery_binding_mismatch')
+    return {'item':dict(item),'node':dict(node)}
 
 
 def projection(source,node_id,item_id,derived_id,text_id,timestamp):
@@ -243,7 +261,10 @@ def register(con,request,apply=False):
     adoption=request.get('adoptLegacy') if isinstance(request,dict) else None
     exact(request,fields+('adoptLegacy',) if adoption is not None else fields)
     if adoption is not None:
-        exact(adoption,('nodeId','projectionDigest'))
+        extra=('desktopDiscoveryId',) if isinstance(adoption,dict) and 'desktopDiscoveryId' in adoption else ()
+        exact(adoption,('nodeId','projectionDigest')+extra)
+        if extra:
+            text(adoption['desktopDiscoveryId'])
         text(adoption['nodeId'])
         fail_unless(type(adoption['projectionDigest']) is str and re.fullmatch(r'[0-9a-f]{64}',adoption['projectionDigest']),
                     'invalid_legacy_projection_digest')
@@ -276,12 +297,15 @@ def register(con,request,apply=False):
         additions={'content_texts':native['content_texts']}
     elif adoption is not None:
         derived_id=adoption['nodeId']
-        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'])
-        check_declared_namespace(con,node_id,item_id)
+        desktop_id=adoption.get('desktopDiscoveryId')
+        desktop=desktop_discovery(con,desktop_id,node_id,source) if desktop_id else None
+        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id)
+        existing_items=(item_id,desktop['item']['item_id']) if desktop else (item_id,)
+        check_declared_namespace(con,node_id,existing_items)
         canonical_id=stable_id('hapa_node',normalize(node_id))
         fail_unless(canonical_id==derived_id or not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=?',(canonical_id,)).fetchone(),
                     'unmanaged_node_or_name_collision')
-        actual=digest(existing)
+        actual=digest({'wiki':existing,'desktop':desktop} if desktop else existing)
         fail_unless(actual==adoption['projectionDigest'],'legacy_projection_digest_conflict',{'actualDigest':actual})
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
         additions={'content_texts':native['content_texts']}
