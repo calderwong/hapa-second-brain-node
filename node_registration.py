@@ -191,8 +191,14 @@ def preserved_projection(con,node_id):
 def check_collisions(con,node_id,item_id,derived_id,relative,label):
     fail_unless(not con.execute('SELECT 1 FROM content_items WHERE item_id=? OR (source_system=? AND external_id=?)',(item_id,'hapa_wiki',relative)).fetchone(),'unmanaged_source_collision')
     fail_unless(not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=? OR item_id=? OR source_path=? OR label_norm=?',(derived_id,item_id,relative,normalize(label))).fetchone(),'unmanaged_node_or_name_collision')
+    check_declared_namespace(con,node_id)
+    fail_unless(not con.execute('SELECT 1 FROM item_fts WHERE rowid=? OR item_id=?',(fts_rowid(item_id),item_id)).fetchone(),'search_identity_collision')
+
+def check_declared_namespace(con,node_id,existing_item=None):
     # Check canonical declarations even if an older projection has another label.
     for row in con.execute("SELECT item_id,metadata_json FROM content_items WHERE source_system='hapa_wiki' AND external_id LIKE 'Nodes/%'"):
+        if row["item_id"]==existing_item:
+            continue
         try:meta=json.loads(row['metadata_json'] or '{}')
         except ValueError:raise RegistrationError('unreadable_existing_node_metadata')
         fail_unless(isinstance(meta,dict),'unreadable_existing_node_metadata')
@@ -201,7 +207,17 @@ def check_collisions(con,node_id,item_id,derived_id,relative,label):
             fail_unless(isinstance(declared,dict),'unreadable_existing_node_metadata')
             declaration=declared.get('node_id') or declared.get('nodeId') or (declared.get('id') if field=='manifest' else None)
             fail_unless(not declaration or normalize(str(declaration))!=normalize(node_id),'unmanaged_declared_identity_collision',{'itemId':row['item_id']})
-    fail_unless(not con.execute('SELECT 1 FROM item_fts WHERE rowid=? OR item_id=?',(fts_rowid(item_id),item_id)).fetchone(),'search_identity_collision')
+
+
+def existing_projection(con,item_id,node_id,relative,label):
+    item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=?", (item_id,relative)).fetchone()
+    nodes=con.execute("SELECT * FROM hapa_nodes WHERE item_id=? OR source_path=? OR label_norm=?", (item_id,relative,normalize(label))).fetchall()
+    search=con.execute("SELECT rowid,* FROM item_fts WHERE item_id=?", (item_id,)).fetchall()
+    fail_unless(item is not None and len(nodes)==1 and len(search)==1,'legacy_projection_ambiguous')
+    node=nodes[0]
+    fail_unless(node['node_id']==node_id and node['item_id']==item_id and node['source_path']==relative
+                and node['label_norm']==normalize(label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
+    return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':dict(search[0])}
 
 
 def projection(source,node_id,item_id,derived_id,text_id,timestamp):
@@ -223,7 +239,14 @@ def insert(con,table,values):
 
 
 def register(con,request,apply=False):
-    exact(request,('operationId','nodeId','relativePath','sourceSha256','manifestPath','manifestSha256','expectedRevision','expectedDigest','actor'))
+    fields=('operationId','nodeId','relativePath','sourceSha256','manifestPath','manifestSha256','expectedRevision','expectedDigest','actor')
+    adoption=request.get('adoptLegacy') if isinstance(request,dict) else None
+    exact(request,fields+('adoptLegacy',) if adoption is not None else fields)
+    if adoption is not None:
+        exact(adoption,('nodeId','projectionDigest'))
+        text(adoption['nodeId'])
+        fail_unless(type(adoption['projectionDigest']) is str and re.fullmatch(r'[0-9a-f]{64}',adoption['projectionDigest']),
+                    'invalid_legacy_projection_digest')
     node_id=node_key(request['nodeId']);text(request['operationId']);exact(request['actor'],('actorId','instanceId'))
     for value in request['actor'].values():text(value)
     fail_unless(type(request['expectedRevision']) is int and request['expectedRevision']>=0,'invalid_expected_revision')
@@ -244,11 +267,25 @@ def register(con,request,apply=False):
     timestamp=now()
     native=projection(source,node_id,item_id,derived_id,text_id,timestamp)
     if current:
-        preserved_projection(con,node_id)
+        fail_unless(adoption is None,'legacy_adoption_requires_genesis')
+        genesis=preserved_projection(con,node_id)
+        derived_id=genesis['hapa_nodes']['node_id']
         fail_unless(current['itemId']==item_id and current['derivedNodeId']==derived_id and current['source']['path']==source['path'] and current['source']['manifestPath']==source['manifestPath'],'source_owner_binding_changed')
         fail_unless((current['source']['sha256'],current['source']['manifestSha256'])!=(source['sha256'],source['manifestSha256']),'unchanged_source_revision')
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_revision_already_recorded')
         additions={'content_texts':native['content_texts']}
+    elif adoption is not None:
+        derived_id=adoption['nodeId']
+        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'])
+        check_declared_namespace(con,node_id,item_id)
+        canonical_id=stable_id('hapa_node',normalize(node_id))
+        fail_unless(canonical_id==derived_id or not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=?',(canonical_id,)).fetchone(),
+                    'unmanaged_node_or_name_collision')
+        actual=digest(existing)
+        fail_unless(actual==adoption['projectionDigest'],'legacy_projection_digest_conflict',{'actualDigest':actual})
+        fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
+        additions={'content_texts':native['content_texts']}
+        native={**existing,**additions}
     else:
         check_collisions(con,node_id,item_id,derived_id,source['relativePath'],source['label'])
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
@@ -260,6 +297,8 @@ def register(con,request,apply=False):
             'sourceTextRow':native['content_texts'],
             'nativeProjection':native if revision==1 else None,
             'sourcePolicy':'source-attributed inert snapshot; no runtime activation, canon or permission grant'}
+    if adoption is not None:
+        record['adoptedLegacy']=adoption
     record_digest=digest(record)
     if apply:
         schema(con,True)
@@ -290,7 +329,7 @@ def run(command,request,db,apply=False,output_limit=OUTPUT_LIMIT):
                 checked_file(record['source']['path'],record['source']['sha256'])
                 checked_file(record['source']['manifestPath'],record['source']['manifestSha256'])
             result={'record':record,'head':current_head,'projectionMatchesGenesis':True,'sourceFilesChecked':command=='check',
-                    'nativeProjectionRevision':1,'sourceRevision':record['revision'],'projectionCurrent':current_head['revision']==1,
+                    'nativeProjectionRevision':1,'sourceRevision':record['revision'],'projectionCurrent':current_head['revision']==1 and 'adoptedLegacy' not in record,
                     'historical':record['revision']<current_head['revision']}
         result={'ok':True,'contract':CONTRACT,**result}
         fail_unless(len((canonical(result)+'\n').encode())<=output_limit,'output_transport_limit')

@@ -88,6 +88,47 @@ class RegistrationTests(unittest.TestCase):
         with sqlite3.connect(self.db) as c:c.execute("UPDATE content_items SET external_id=? WHERE item_id='old-item'",(self.request['relativePath'],))
         self.assert_error('unmanaged_source_collision',lambda:self.register())
 
+    def legacy_request(self):
+        item_id = 'hapa_wiki:ff049fac49c8b877'
+        relative = self.request['relativePath']
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,title,metadata_json) VALUES (?,'hapa_wiki',?,'Hapa Emoji Keyboard','{}')", (item_id,relative))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('legacy-node','hapa emoji keyboard','existing_node',?,?)", (item_id,relative))
+            con.execute("INSERT INTO item_fts(rowid,item_id,title) VALUES (8,?,'Legacy emoji lookup')", (item_id,))
+            fingerprint = n.digest(n.existing_projection(con,item_id,'legacy-node',relative,'Hapa Emoji Keyboard'))
+        return {**self.request,'adoptLegacy':{'nodeId':'legacy-node','projectionDigest':fingerprint}}
+
+    def test_adoption_keeps_legacy_search_and_node_identity(self):
+        request = self.legacy_request()
+        before = self.db.read_bytes()
+        plan = n.run('register',request,self.db)
+        self.assertEqual(plan['planned'],{'content_texts':1,n.TABLE:1})
+        self.assertEqual(self.db.read_bytes(),before)
+        saved = n.run('register',request,self.db,True)
+        self.assertEqual(saved['record']['derivedNodeId'],'legacy-node')
+        self.assertTrue(n.run('register',request,self.db,True)['idempotent'])
+        result = n.run('check',{'nodeId':request['nodeId']},self.db)
+        self.assertFalse(result['projectionCurrent'])
+        self.assertTrue(result['projectionMatchesGenesis'])
+        with sqlite3.connect(self.db) as con:
+            self.assertEqual(con.execute('SELECT rowid FROM item_fts WHERE item_id=?',(saved['record']['itemId'],)).fetchall(),[(8,)])
+        self.page.write_text(self.page.read_text()+'\nRevised owner note.')
+        revision = self.register(operationId='adopted-follow-up',expectedRevision=1,
+                                 expectedDigest=saved['head']['digest'],sourceSha256=self.filehash(self.page))
+        self.assertEqual(revision['record']['derivedNodeId'],'legacy-node')
+        self.assertEqual(revision['head']['revision'],2)
+
+    def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
+        request = self.legacy_request()
+        with sqlite3.connect(self.db) as con:
+            con.execute("UPDATE hapa_nodes SET description='changed' WHERE node_id='legacy-node'")
+        self.assert_error('legacy_projection_digest_conflict',lambda:n.run('register',request,self.db,True))
+        with sqlite3.connect(self.db) as con:
+            con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='old-item'",
+                        (json.dumps({'frontmatter':{'node_id':request['nodeId']}}),))
+        self.assert_error('unmanaged_declared_identity_collision',lambda:n.run('register',request,self.db,True))
+
     def test_same_name_and_declared_namespace_collisions_refuse(self):
         with sqlite3.connect(self.db) as c:c.execute("UPDATE hapa_nodes SET label_norm='hapa emoji keyboard' WHERE node_id='old-node'")
         self.assert_error('unmanaged_node_or_name_collision',lambda:self.register())
