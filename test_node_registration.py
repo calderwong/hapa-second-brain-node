@@ -263,6 +263,22 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(n.RegistrationError):
                 n.desktop_discovery(con,'desktop-node',declared,source)
 
+    def test_legacy_node_type_suffix_requires_same_current_type(self):
+        root=self.root/'hapa-dash'
+        path=root/'hapa-node.json'
+        declared='hapa-dash-node'
+        relative='Nodes/In-Flight/Desktop/hapa-dash.md'
+        source={'manifestPath':str(path),'label':'.hapaDash','manifest':{'node_type':declared}}
+        metadata={'path':str(root),'manifest_path':str(path),'source_origin':'desktop_node_scan',
+                  'manifest':{'node_type':declared}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory=sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('dash','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('dash',?,'hapa_node','dash',?)",(n.normalize(source['label']),relative))
+            self.assertEqual(n.desktop_discovery(con,'dash',declared,source)['node']['node_id'],'dash')
+            source['manifest']={'node_type':'other-node'}
+            self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'dash',declared,source))
+
     def test_legacy_wiki_label_must_match_an_exact_manifest_alias(self):
         request = self.legacy_request()
         item = 'hapa_wiki:ff049fac49c8b877'
