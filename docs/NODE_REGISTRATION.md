@@ -110,9 +110,9 @@ parent must be a historical scanner item with no manifest of its own.
 
 Historical scanner manifests may identify the node as `id`, `canonical_id`,
 or `node_id`. When all three are absent, a historical `node_type` may identify
-the node only at the exact native checkout and manifest path. The checkout name
-must match that ID. A service ID formed by adding `-node` to the checkout name
-also requires the current manifest's `node_type` to match. A conflicting
+the node only at the exact native checkout and manifest path. If the checkout
+name differs from the ID, the current manifest's `node_type` must also match
+and the scan must use the checkout's deterministic scanner path. A conflicting
 explicit historical ID prevents fallback to the type.
 
 A scanned manifest's exact current display name can verify an older Desktop
