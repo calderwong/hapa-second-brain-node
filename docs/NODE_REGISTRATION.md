@@ -115,6 +115,13 @@ name differs from the ID, the current manifest's `node_type` must also match
 and the scan must use the checkout's deterministic scanner path. A conflicting
 explicit historical ID prevents fallback to the type.
 
+A historical Desktop scanner item may name the canonical checkout's
+`package.json` instead of a Hapa manifest. Preserve that item only when the
+current Hapa manifest explicitly declares `packageManifest: "package.json"`.
+The scanner root, manifest path, deterministic item ID, and label must match.
+The scanned package name and checkout name must equal the declared node ID,
+and the historical package must have no competing explicit node identity.
+
 A scanned manifest's exact current display name can verify an older Desktop
 label when the stored scan item has that same historical title. A verified
 Desktop scan can occupy the deterministic node ID while adoption retains an
