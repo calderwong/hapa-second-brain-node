@@ -73,6 +73,22 @@ with a `resume-assets.json` receipt and `retained-assets` directory. It rechecks
 the original/current native inventory, uses only preserved files and does not
 re-export missing media. Do not invent a recovery receipt for uncertain files.
 
+### Single-note rich-text recovery — November 30, 2026
+
+The `html-batch` bridge now uses a direct `notes.byId(...).body()` read when
+given one note. The multi-note descriptor returned Apple Event
+`errAEBufferTooSmall` (-1741) during a current rich-text recovery. Apple's SDK
+defines this as a descriptor-buffer error; it is not an authorization denial.
+The single-note route preserves the identity, locked-note and modification-date
+checks. One real previously uncaptured HTML export was committed successfully;
+the remaining source population is a separate running recovery, not yet complete.
+
+Recovery must reuse saved text and attachments. Do not run a whole legacy
+enrichment merely to copy saved media into another local revision. Attachment-free
+Notes can receive missing HTML without any media copy; URL-attachment metadata
+and unavailable binary previews remain distinct backup states. Current receipt
+counts, not this dated note, establish coverage.
+
 ## Human UI and private API
 
 Open `/pilot-sources.html` from the existing Second Brain server, at its literal

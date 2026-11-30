@@ -55,6 +55,16 @@ function run(argv) {
   if (op === 'html-batch') {
     const ids=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(argv[2],$.NSUTF8StringEncoding,null)));
     if(!ids.length||ids.length>16)throw new Error('invalid_batch_size');
+    // A single-note fallback must avoid the multi-object whose/body descriptor:
+    // Notes can reject that descriptor with errAEBufferTooSmall (-1741).
+    // Keep the same source identity, lock and before/after checks.
+    if(ids.length===1){
+      const note=account.notes.byId(ids[0]);
+      if(!note.exists()||note.passwordProtected())throw new Error('single_note_missing_or_locked');
+      const before=iso(note.modificationDate()),html=note.body(),after=iso(note.modificationDate());
+      if(before!==after||note.id()!==ids[0])throw new Error('unstable_batch');
+      return JSON.stringify([{id:ids[0],html:html,before:before,after:after}]);
+    }
     const notes=account.notes.whose({_or:ids.map(id=>({id:id}))});
     const actual=notes.id(), locks=notes.passwordProtected();
     if(locks.some(Boolean)||actual.length!==ids.length||actual.some(id=>ids.indexOf(id)<0))throw new Error('batch_scope_mismatch');
