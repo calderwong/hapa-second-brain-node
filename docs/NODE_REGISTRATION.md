@@ -64,6 +64,15 @@ through the exact checkout root, declared directory name, and scanner-derived
 item ID. This case requires absent manifest metadata. Other duplicate
 identity claims still refuse the request.
 
+A historical Desktop scan may retain a content item and one search row with
+no linked node row. During Wiki adoption, name its exact item ID in
+`adoptLegacy.desktopSearchItemId` and bind `projectionDigest` to both
+projections as `{"wiki": wiki_projection, "desktopSearch": desktop_projection}`.
+The owner checks the deterministic scanner path and item ID, exact native root
+and manifest path, declared identity and scanned name. It preserves the item
+and its search row and checks both for drift on readback.
+`desktopSearchItemId` and `desktopDiscoveryId` are mutually exclusive.
+
 If the Wiki item has multiple historical search rows, list the complete sorted
 set of two to eight IDs in `adoptLegacy.searchRowIds` and supply that set to
 `existing_projection` when computing the digest. The operation preserves all

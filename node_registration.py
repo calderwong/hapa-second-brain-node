@@ -314,8 +314,11 @@ def desktop_search_discovery(con,item_id,declared_id,source):
     fail_unless(item is not None and item_id==stable_id('hapa_wiki',relative) and len(rows)==1
                 and not con.execute('SELECT 1 FROM hapa_nodes WHERE item_id=? OR source_path=?',(item_id,relative)).fetchone(),
                 'desktop_search_binding_mismatch')
-    metadata=json.loads(item['metadata_json'] or '{}')
-    manifest=metadata.get('manifest') or {}
+    try:metadata=json.loads(item['metadata_json'] or '{}')
+    except ValueError:raise RegistrationError('desktop_search_binding_mismatch')
+    fail_unless(isinstance(metadata,dict) and isinstance(metadata.get('manifest'),dict),
+                'desktop_search_binding_mismatch')
+    manifest=metadata['manifest']
     identities=[manifest[key] for key in ('id','canonical_id','node_id') if manifest.get(key)]
     scanned_name=manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')
     fail_unless(metadata.get('source_origin')=='desktop_node_scan' and metadata.get('path')==str(root)
