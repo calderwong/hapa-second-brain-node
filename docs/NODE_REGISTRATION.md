@@ -84,6 +84,26 @@ receipt reports `sharedDesktopIdentity: true` and readback distinguishes the
 preserved Desktop projection from the latest Wiki source. If the IDs differ,
 the new Wiki projection gets its own node and the verified scan stays intact.
 
+## Resolve historical names and source paths
+
+A legacy Wiki label may match the manifest's declared ID or an explicit alias
+when it also matches the bound Wiki item's title. An indexed top-level
+`Nodes/*.md` page can be adopted in place through the same digest-bound process.
+Fresh registrations use `Nodes/Existing`. Later revisions of an adopted page
+remain bound to its original source path.
+
+A Desktop scan may use the scanner slug for its root. A manifest-declared
+`desktopAlias` must be an absolute symlink that resolves to the exact native
+checkout. The indexed scan's path, manifest path and declared identity must
+also match. For a direct child checkout, use `desktopDiscoveryRoot` for the
+exact named parent and `implementation_root` for the native child. That
+parent must be a historical scanner item with no manifest of its own.
+
+A scanned manifest's exact current display name can verify an older Desktop
+label when the stored scan item has that same historical title. A verified
+Desktop scan can occupy the deterministic node ID while adoption retains an
+existing Wiki node. Neither discovery is overwritten.
+
 ## Source history and immutable projection
 
 `node_registration_revisions` stores complete exact Markdown and app-manifest
