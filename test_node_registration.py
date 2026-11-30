@@ -122,27 +122,30 @@ class RegistrationTests(unittest.TestCase):
     def test_adoption_preserves_explicit_desktop_discovery(self):
         request = self.legacy_request()
         declared = request['nodeId']
+        desktop_id = n.stable_id('hapa_node', n.normalize(declared))
         relative = f'Nodes/In-Flight/Desktop/{declared}.md'
         metadata = {'path':str(self.manifest.parent),'manifest_path':str(self.manifest),
                     'source_origin':'desktop_node_scan','manifest':{'canonical_id':declared}}
         with sqlite3.connect(self.db) as con:
             con.row_factory = sqlite3.Row
             con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
-            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node','hapa emoji keyboard','hapa_node','desktop-item',?)",(relative,))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES (?,'hapa emoji keyboard','hapa_node','desktop-item',?)",(desktop_id,relative))
             source = n.inputs(con,request)
-            desktop = n.desktop_discovery(con,'desktop-node',declared,source)
-            wiki = n.existing_projection(con,'hapa_wiki:ff049fac49c8b877','legacy-node',request['relativePath'],'Hapa Emoji Keyboard','desktop-node')
+            desktop = n.desktop_discovery(con,desktop_id,declared,source)
+            wiki = n.existing_projection(con,'hapa_wiki:ff049fac49c8b877','legacy-node',request['relativePath'],'Hapa Emoji Keyboard',desktop_id)
         self.assert_error('legacy_projection_ambiguous',lambda:n.run('register',request,self.db,True))
-        request['adoptLegacy'].update(desktopDiscoveryId='desktop-node',projectionDigest=n.digest({'wiki':wiki,'desktop':desktop}))
+        request['adoptLegacy'].update(desktopDiscoveryId=desktop_id,projectionDigest=n.digest({'wiki':wiki,'desktop':desktop}))
         with sqlite3.connect(self.db) as con:
             con.execute("UPDATE content_items SET metadata_json='{}' WHERE item_id='desktop-item'")
         self.assert_error('desktop_discovery_binding_mismatch',lambda:n.run('register',request,self.db,True))
         with sqlite3.connect(self.db) as con:
             con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
-        n.run('register',request,self.db,True)
+        applied=n.run('register',request,self.db,True)
+        self.assertEqual(applied['record']['derivedNodeId'],'legacy-node')
+        self.assertEqual(applied['record']['adoptedLegacy']['desktopDiscoveryId'],desktop_id)
         with sqlite3.connect(self.db) as con:
             con.row_factory = sqlite3.Row
-            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source),desktop)
+            self.assertEqual(n.desktop_discovery(con,desktop_id,declared,source),desktop)
 
     def test_root_only_desktop_scan_requires_exact_scanner_identity(self):
         declared = self.request['nodeId']

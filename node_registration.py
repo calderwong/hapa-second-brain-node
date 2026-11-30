@@ -339,7 +339,7 @@ def register(con,request,apply=False):
         existing_items=(item_id,desktop['item']['item_id']) if desktop else (item_id,)
         check_declared_namespace(con,node_id,existing_items)
         canonical_id=stable_id('hapa_node',normalize(node_id))
-        fail_unless(canonical_id==derived_id or not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=?',(canonical_id,)).fetchone(),
+        fail_unless(canonical_id in (derived_id,desktop_id) or not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=?',(canonical_id,)).fetchone(),
                     'unmanaged_node_or_name_collision')
         actual=digest({'wiki':existing,'desktop':desktop} if desktop else existing)
         fail_unless(actual==adoption['projectionDigest'],'legacy_projection_digest_conflict',{'actualDigest':actual})
