@@ -251,6 +251,13 @@ class RegistrationTests(unittest.TestCase):
             metadata['manifest']['node_id']=metadata['manifest'].pop('canonical_id')
             con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
             self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
+            metadata['manifest']['node_type']=metadata['manifest'].pop('node_id')
+            con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
+            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
+            metadata['manifest']['id']='conflicting-node'
+            con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
+            self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'desktop-node',declared,source))
+            del metadata['manifest']['id']
             metadata['manifest']['display_name']='Wrong Display Name'
             con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
             with self.assertRaises(n.RegistrationError):

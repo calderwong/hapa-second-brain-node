@@ -279,8 +279,12 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     path_match=relative==f'Nodes/In-Flight/Desktop/{scan_slug}.md'
     declared_path_match=scan_root==str(root) and relative==f'Nodes/In-Flight/Desktop/{declared_id}.md'
     fail_unless(path_match or declared_path_match,'desktop_discovery_binding_mismatch')
-    manifest_match=(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id') or manifest.get('node_id'))==declared_id
-                    and paths[scan_root] is not None and metadata.get('manifest_path')==paths[scan_root])
+    manifest_match=False
+    if isinstance(manifest,dict) and paths[scan_root] is not None and metadata.get('manifest_path')==paths[scan_root]:
+        scanned_id=manifest.get('id') or manifest.get('canonical_id') or manifest.get('node_id')
+        exact_type_identity=(not scanned_id and scan_root==str(root) and root.name==declared_id
+                             and manifest.get('node_type')==declared_id)
+        manifest_match=scanned_id==declared_id or exact_type_identity
     root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
                     and ((scan_root==str(root) and root.name==declared_id)
                          or (wrapper_matches and scan_root==wrapper))
