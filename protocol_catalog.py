@@ -85,8 +85,10 @@ def load_documents(root, manifest):
     return result
 
 
-def sync(con, documents, apply=False):
+def sync(con, documents, apply=False, relocate_from=None):
     """One transaction; refuse unowned slugs and outside edits. No global FTS rebuild."""
+    if relocate_from is not None and (len(documents) != 1 or not re.fullmatch(r"[0-9a-f]{64}", relocate_from)):
+        raise ValueError("relocation requires one article and an exact current revision")
     con.row_factory = sqlite3.Row
     con.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
     try:
@@ -97,12 +99,24 @@ def sync(con, documents, apply=False):
                 meta = json.loads(old["related_json"] or "{}")
                 if old['article_type']!=meta.get('article_type','protocol'):
                     raise ValueError('projection type changed outside protocol manager: '+doc['slug'])
-                if (meta.get("manager"),meta.get("owner"),meta.get("source_root"),meta.get("source_path")) != (
-                    CONTRACT,doc["metadata"]["owner"],doc["metadata"]["source_root"],doc["metadata"]["source_path"]):
+                if (meta.get("manager"), meta.get("owner")) != (CONTRACT, doc["metadata"]["owner"]):
                     raise ValueError("unmanaged slug or source ownership conflict: " + doc["slug"])
+                old_path = (meta.get("source_root"), meta.get("source_path"))
+                new_path = (doc["metadata"]["source_root"], doc["metadata"]["source_path"])
+                if old_path != new_path and relocate_from is None:
+                    raise ValueError("unmanaged slug or source ownership conflict: " + doc["slug"])
+                if relocate_from is not None:
+                    rebound = {**meta, "source_root": new_path[0], "source_path": new_path[1]}
+                    rebound.pop("digest", None)
+                    if (old_path == new_path or meta.get("digest") != relocate_from
+                            or old["title"] != doc["title"] or old["body_md"] != doc["body"]
+                            or rebound != doc["metadata"]):
+                        raise ValueError("relocation requires the current revision and unchanged article content")
                 actual = sha(json.dumps([old["slug"],old["title"],old["body_md"],{k:v for k,v in meta.items() if k != "digest"}],sort_keys=True,ensure_ascii=False))
                 if actual != meta.get("digest"):
                     raise ValueError("projection changed outside protocol manager: " + doc["slug"])
+            if relocate_from is not None and not old:
+                raise ValueError("relocation requires an existing managed article")
             if old and old["article_id"] != doc["article_id"]:
                 raise ValueError("article identity conflict: " + doc["slug"])
             indexed = con.execute("SELECT title,body_md FROM article_fts WHERE article_id=?",
@@ -159,9 +173,13 @@ def main():
                          if os.environ.get("HAPA_SECOND_BRAIN_DATA_ROOT") else Path(__file__).parent/"hapa_second_brain.db")))
     parser.add_argument("--apply",action="store_true",help="default is read-only dry run")
     parser.add_argument("--check",action="store_true",help="read-only; nonzero if any indexed document is stale/missing")
+    parser.add_argument("--relocate-from", metavar="REVISION",
+                        help="move one managed article to an identical source at a new path")
     args=parser.parse_args()
     if args.apply and args.check:
         parser.error("--apply and --check are exclusive")
+    if args.relocate_from and args.check:
+        parser.error("--relocate-from is for planning or applying a move")
     docs=load_documents(args.source_root,args.manifest)
     if args.db.is_symlink() or not args.db.is_file():
         raise ValueError("existing owner database required; no autobuild")
@@ -171,7 +189,7 @@ def main():
         con.set_progress_handler(lambda: int(time.monotonic()>deadline),10000)
         if not args.apply:
             con.execute("PRAGMA query_only=ON")
-        report=sync(con,docs,args.apply)
+        report=sync(con,docs,args.apply,args.relocate_from)
     report["fresh"]=bool(args.apply or report["changed"]==0)
     print(json.dumps(report,ensure_ascii=False,indent=2))
     if args.check and not report["fresh"]:

@@ -23,6 +23,37 @@ class ProtocolTests(unittest.TestCase):
     def docs(self):
         return load_documents(self.root,self.manifest)
 
+    def test_relocate_preserves_identity_and_history(self):
+        origin = self.docs()
+        sync(self.con, origin, True)
+        moved = self.root / 'durable'
+        moved.mkdir()
+        (moved / 'p.md').write_bytes((self.root / 'p.md').read_bytes())
+        destination = load_documents(moved, self.manifest)
+        with self.assertRaisesRegex(ValueError, 'ownership conflict'):
+            sync(self.con, destination, True)
+        with self.assertRaisesRegex(ValueError, 'current revision'):
+            sync(self.con, destination, True, relocate_from='0' * 64)
+        self.assertEqual(sync(self.con, origin)['changed'], 0)
+        self.assertEqual(sync(self.con, destination, relocate_from=origin[0]['digest'])['changed'], 1)
+        self.assertEqual(sync(self.con, origin)['changed'], 0)
+        sync(self.con, destination, True, relocate_from=origin[0]['digest'])
+        self.assertEqual(sync(self.con, destination)['changed'], 0)
+        self.assertEqual(self.con.execute('SELECT count(*) FROM wiki_articles').fetchone()[0], 1)
+        self.assertEqual(self.con.execute('SELECT article_id FROM wiki_articles').fetchone()[0],
+                         origin[0]['article_id'])
+        self.assertEqual(self.con.execute('SELECT count(*) FROM protocol_document_revisions').fetchone()[0], 2)
+
+    def test_relocate_refuses_content_change(self):
+        origin = self.docs()
+        sync(self.con, origin, True)
+        moved = self.root / 'durable'
+        moved.mkdir()
+        (moved / 'p.md').write_text('A different document', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'unchanged article content'):
+            sync(self.con, load_documents(moved, self.manifest), True, relocate_from=origin[0]['digest'])
+        self.assertEqual(sync(self.con, origin)['changed'], 0)
+
     def test_dry_run_no_schema_or_data_write(self):
         before=self.con.total_changes
         self.assertEqual(sync(self.con,self.docs())['changed'],1)
