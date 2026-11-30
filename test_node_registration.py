@@ -205,6 +205,51 @@ class RegistrationTests(unittest.TestCase):
             con.row_factory = sqlite3.Row
             self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source),desktop)
 
+    def test_first_wiki_registration_reuses_verified_canonical_desktop_id(self):
+        declared = self.request['nodeId']
+        relative = f'Nodes/In-Flight/Desktop/{declared}.md'
+        node_id = n.stable_id('hapa_node',n.normalize(declared))
+        source = {'manifestPath':str(self.manifest),'label':'Hapa Emoji Keyboard'}
+        metadata = {'path':str(self.manifest.parent),'manifest_path':str(self.manifest),
+                    'source_origin':'desktop_node_scan','manifest':{'id':declared}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES (?,'hapa emoji keyboard','hapa_node','desktop-item',?)",(node_id,relative))
+            desktop = n.desktop_discovery(con,node_id,declared,source)
+        saved = self.register(preserveDesktop={'nodeId':node_id,'projectionDigest':n.digest(desktop)})
+        self.assertNotIn('hapa_nodes',saved['inserted'])
+        self.assertEqual(saved['record']['derivedNodeId'],node_id)
+        self.assertTrue(saved['record']['sharedDesktopIdentity'])
+        self.assertFalse(n.run('check',{'nodeId':declared},self.db)['projectionCurrent'])
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            self.assertEqual(n.desktop_discovery(con,node_id,declared,source),desktop)
+        self.page.write_text(self.page.read_text()+'\nOwner follow-up.')
+        revision=self.register(operationId='shared-desktop-follow-up',expectedRevision=1,
+                               expectedDigest=saved['head']['digest'],sourceSha256=self.filehash(self.page))
+        self.assertEqual(revision['record']['derivedNodeId'],node_id)
+
+    def test_historical_root_label_requires_explicit_scanned_name(self):
+        declared = self.request['nodeId']
+        root = self.root / declared
+        root.mkdir()
+        path = root / 'hapa-node.json'
+        source = {'manifestPath':str(path),'label':'Current Display Name'}
+        relative = f'Nodes/In-Flight/Desktop/{declared}.md'
+        metadata = {'path':str(root),'manifest_path':str(path),'source_origin':'desktop_node_scan',
+                    'manifest':{'canonical_id':declared,'display_name':source['label']}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node',?,'hapa_node','desktop-item',?)",
+                        (n.normalize(declared),relative))
+            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
+            metadata['manifest']['display_name']='Wrong Display Name'
+            con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
+            with self.assertRaises(n.RegistrationError):
+                n.desktop_discovery(con,'desktop-node',declared,source)
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:

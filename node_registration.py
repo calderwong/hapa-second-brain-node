@@ -196,7 +196,7 @@ def preserved_projection(con,node_id):
 def check_collisions(con,node_id,item_id,derived_id,relative,label,desktop=None):
     fail_unless(not con.execute('SELECT 1 FROM content_items WHERE item_id=? OR (source_system=? AND external_id=?)',(item_id,'hapa_wiki',relative)).fetchone(),'unmanaged_source_collision')
     desktop_node=desktop['node']['node_id'] if desktop else ''
-    fail_unless(derived_id!=desktop_node and not con.execute(
+    fail_unless(not con.execute(
         'SELECT 1 FROM hapa_nodes WHERE node_id!=? AND (node_id=? OR item_id=? OR source_path=? OR label_norm=?)',
         (desktop_node,derived_id,item_id,relative,normalize(label))).fetchone(),'unmanaged_node_or_name_collision')
     check_declared_namespace(con,node_id,(desktop['item']['item_id'],) if desktop else ())
@@ -238,8 +238,8 @@ def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,searc
 def desktop_discovery(con,discovery_id,declared_id,source):
     node=con.execute('SELECT * FROM hapa_nodes WHERE node_id=?',(discovery_id,)).fetchone()
     relative='Nodes/In-Flight/Desktop/'+declared_id+'.md'
-    fail_unless(node is not None and node['node_type']=='hapa_node' and node['source_path']==relative
-                and node['label_norm']==normalize(source['label']),'desktop_discovery_binding_mismatch')
+    fail_unless(node is not None and node['node_type']=='hapa_node' and node['source_path']==relative,
+                'desktop_discovery_binding_mismatch')
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=? AND kind='hapa_node'",
                      (node['item_id'],relative)).fetchone()
     fail_unless(item is not None,'desktop_discovery_binding_mismatch')
@@ -252,7 +252,12 @@ def desktop_discovery(con,discovery_id,declared_id,source):
                     and metadata.get('manifest_path')==source['manifestPath'])
     root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
                     and root.name==declared_id and item['item_id']==stable_id('hapa_wiki',relative))
-    fail_unless(manifest_match or root_only_scan,'desktop_discovery_binding_mismatch')
+    label_match=node['label_norm']==normalize(source['label'])
+    scanned_name=(manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')) if isinstance(manifest,dict) else None
+    historical_root_label=(manifest_match and scanned_name==source['label']
+                           and node['label_norm']==normalize(root.name) and root.name==declared_id)
+    fail_unless((manifest_match or root_only_scan) and (label_match or historical_root_label),
+                'desktop_discovery_binding_mismatch')
     return {'item':dict(item),'node':dict(node)}
 
 
@@ -349,6 +354,9 @@ def register(con,request,apply=False):
         check_collisions(con,node_id,item_id,derived_id,source['relativePath'],source['label'],desktop)
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
         additions=native
+        if desktop and desktop['node']['node_id']==derived_id:
+            additions={table:row for table,row in native.items() if table!='hapa_nodes'}
+            native={**additions,'hapa_nodes':desktop['node']}
     revision=current_head['revision']+1
     record={'contract':CONTRACT,'nodeId':node_id,'revision':revision,'parentDigest':current_head['digest'],
             'itemId':item_id,'derivedNodeId':derived_id,'textId':text_id,'operationId':request['operationId'],
@@ -360,6 +368,8 @@ def register(con,request,apply=False):
         record['adoptedLegacy']=adoption
     if desktop_request is not None:
         record['preservedDesktop']=desktop_request
+        if desktop_request['nodeId']==derived_id:
+            record['sharedDesktopIdentity']=True
     record_digest=digest(record)
     if apply:
         schema(con,True)
@@ -390,7 +400,7 @@ def run(command,request,db,apply=False,output_limit=OUTPUT_LIMIT):
                 checked_file(record['source']['path'],record['source']['sha256'])
                 checked_file(record['source']['manifestPath'],record['source']['manifestSha256'])
             result={'record':record,'head':current_head,'projectionMatchesGenesis':True,'sourceFilesChecked':command=='check',
-                    'nativeProjectionRevision':1,'sourceRevision':record['revision'],'projectionCurrent':current_head['revision']==1 and 'adoptedLegacy' not in record,
+                    'nativeProjectionRevision':1,'sourceRevision':record['revision'],'projectionCurrent':current_head['revision']==1 and 'adoptedLegacy' not in record and not record.get('sharedDesktopIdentity'),
                     'historical':record['revision']<current_head['revision']}
         result={'ok':True,'contract':CONTRACT,**result}
         fail_unless(len((canonical(result)+'\n').encode())<=output_limit,'output_transport_limit')
