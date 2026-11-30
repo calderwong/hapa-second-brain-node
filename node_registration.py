@@ -291,6 +291,12 @@ def desktop_discovery(con,discovery_id,declared_id,source):
         exact_type_identity=(not scanned_id and scan_root==str(root) and type_root_matches
                              and manifest.get('node_type')==declared_id)
         manifest_match=scanned_id==declared_id or exact_type_identity
+    package_scan=(isinstance(manifest,dict) and scan_root==str(root) and path_match
+                  and root.name==declared_id and native_manifest.get('packageManifest')=='package.json'
+                  and metadata.get('manifest_path')==str(root/'package.json')
+                  and manifest.get('name')==declared_id
+                  and not any(manifest.get(field) for field in ('id','canonical_id','node_id','node_type'))
+                  and item['item_id']==stable_id('hapa_wiki',relative))
     root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
                     and ((scan_root==str(root) and root.name==declared_id)
                          or (wrapper_matches and scan_root==wrapper))
@@ -299,7 +305,7 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     scanned_name=(manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')) if isinstance(manifest,dict) else None
     historical_scan_label=(manifest_match and scanned_name==source['label']
                            and node['label_norm']==normalize(item['title']))
-    fail_unless((manifest_match or root_only_scan) and (label_match or historical_scan_label),
+    fail_unless((manifest_match or root_only_scan or package_scan) and (label_match or historical_scan_label),
                 'desktop_discovery_binding_mismatch')
     return {'item':dict(item),'node':dict(node)}
 

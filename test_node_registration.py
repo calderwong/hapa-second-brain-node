@@ -303,6 +303,23 @@ class RegistrationTests(unittest.TestCase):
             source['manifest']={'node_type':'other-node'}
             self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'dash',declared,source))
 
+    def test_package_scan_requires_explicit_exact_manifest_binding(self):
+        declared=self.request['nodeId']
+        root=self.root/declared
+        relative=f'Nodes/In-Flight/Desktop/{declared}.md'
+        item=n.stable_id('hapa_wiki',relative)
+        source={'manifestPath':str(root/'hapa-node.json'),'label':'Historical Desktop Name',
+                'manifest':{'packageManifest':'package.json'}}
+        metadata={'path':str(root),'manifest_path':str(root/'package.json'),'source_origin':'desktop_node_scan',
+                  'manifest':{'name':declared}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory=sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES (?,'hapa_wiki',?,'hapa_node',?)",(item,relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('package-node',?,'hapa_node',?,?)",(n.normalize(source['label']),item,relative))
+            self.assertEqual(n.desktop_discovery(con,'package-node',declared,source)['item']['item_id'],item)
+            source['manifest']={}
+            self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'package-node',declared,source))
+
     def test_legacy_wiki_label_must_match_an_exact_manifest_alias(self):
         request = self.legacy_request()
         item = 'hapa_wiki:ff049fac49c8b877'
