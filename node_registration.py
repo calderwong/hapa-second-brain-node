@@ -139,9 +139,12 @@ def frontmatter(body):
     return values
 
 
-def inputs(con,request):
+def inputs(con,request,historical_path=None):
     relative=PurePosixPath(request['relativePath'])
-    fail_unless(not relative.is_absolute() and '..' not in relative.parts and relative.parts[:2]==('Nodes','Existing') and relative.suffix=='.md','wiki_existing_node_path_required')
+    standard_path=relative.parts[:2]==('Nodes','Existing')
+    legacy_path=(bool(request.get('adoptLegacy')) or str(relative)==historical_path) and len(relative.parts)==2 and relative.parts[0]=='Nodes'
+    fail_unless(not relative.is_absolute() and '..' not in relative.parts and relative.suffix=='.md'
+                and (standard_path or legacy_path),'wiki_existing_node_path_required')
     source=con.execute("SELECT * FROM sources WHERE source_id='hapa_wiki'").fetchone()
     fail_unless(source is not None and source['source_type']=='filesystem' and source['path'],'existing_hapa_wiki_source_required')
     root=Path(source['path']);path=root/str(relative)
@@ -233,8 +236,11 @@ def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,searc
     same_label=node['label_norm']==normalize(label)
     known_legacy_label=(node['label_norm']==normalize(item['title'])
                         and node['label_norm'] in {normalize(value) for value in legacy_labels})
+    historical_top_level=(len(PurePosixPath(relative).parts)==2 and node['node_type']=='hapa_node'
+                          and item['kind']=='hapa_wiki_page')
     fail_unless(node['node_id']==node_id and node['item_id']==item_id and node['source_path']==relative
-                and (same_label or known_legacy_label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
+                and (same_label or known_legacy_label) and (node['node_type']=='existing_node' or historical_top_level),
+                'legacy_node_binding_mismatch')
     return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':search_projection}
 
 
@@ -345,7 +351,8 @@ def register(con,request,apply=False):
     current=latest(con,node_id) if present else None
     current_head=head_meta(current)
     fail_unless(current_head=={'revision':request['expectedRevision'],'digest':request['expectedDigest']},'revision_conflict',{'head':current_head})
-    source=inputs(con,request)
+    historical_path=current['source']['relativePath'] if current else None
+    source=inputs(con,request,historical_path)
     item_id=stable_id('hapa_wiki',source['relativePath']);derived_id=stable_id('hapa_node',normalize(node_id))
     text_id=stable_id('txt',item_id,'node_registration_markdown',source['sha256'],source['manifestSha256'])
     timestamp=now()

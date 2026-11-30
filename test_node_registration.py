@@ -308,6 +308,31 @@ class RegistrationTests(unittest.TestCase):
             source['manifest']['implementation_root']=str(wrapper)
             self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'desktop-node',declared,source))
 
+    def test_top_level_wiki_legacy_adoption_preserves_original_path(self):
+        request=self.legacy_request()
+        archived=self.wiki/'Nodes/Emoji Keyboard.md'
+        self.page.rename(archived)
+        relative='Nodes/Emoji Keyboard.md'
+        old_item='hapa_wiki:ff049fac49c8b877'
+        actual_item=n.stable_id('hapa_wiki',relative)
+        with sqlite3.connect(self.db) as con:
+            con.row_factory=sqlite3.Row
+            con.execute("UPDATE content_items SET item_id=?,external_id=?,kind='hapa_wiki_page' WHERE item_id=?",
+                        (actual_item,relative,old_item))
+            con.execute("UPDATE hapa_nodes SET item_id=?,source_path=?,node_type='hapa_node' WHERE node_id='legacy-node'",(actual_item,relative))
+            con.execute("UPDATE item_fts SET item_id=? WHERE item_id=?",(actual_item,old_item))
+            projection=n.existing_projection(con,actual_item,'legacy-node',relative,'Hapa Emoji Keyboard')
+        request['relativePath']=relative
+        adoption=request.pop('adoptLegacy')
+        self.assert_error('wiki_existing_node_path_required',lambda:n.run('register',request,self.db,True))
+        adoption['projectionDigest']=n.digest(projection)
+        result=n.run('register',dict(request,adoptLegacy=adoption),self.db,True)
+        self.assertEqual(result['record']['source']['relativePath'],relative)
+        archived.write_text(archived.read_text()+'\nNew evidence.')
+        next_request=dict(request,operationId='top-level-follow-up',expectedRevision=1,
+                         expectedDigest=result['head']['digest'],sourceSha256=self.filehash(archived))
+        self.assertEqual(n.run('register',next_request,self.db,True)['head']['revision'],2)
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:
