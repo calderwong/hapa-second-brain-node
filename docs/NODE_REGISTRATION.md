@@ -64,6 +64,11 @@ through the exact checkout root, declared directory name, and scanner-derived
 item ID. This case requires absent manifest metadata. Other duplicate
 identity claims still refuse the request.
 
+If the Wiki item has multiple historical search rows, list the complete sorted
+set of two to eight IDs in `adoptLegacy.searchRowIds` and supply that set to
+`existing_projection` when computing the digest. The operation preserves all
+rows. Extra, missing or changed rows fail verification.
+
 ## Source history and immutable projection
 
 `node_registration_revisions` stores complete exact Markdown and app-manifest
