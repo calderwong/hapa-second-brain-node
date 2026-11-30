@@ -1,6 +1,7 @@
 {
   "schema": "hapa.node.manifest.v1",
   "id": "hapa-second-brain",
+  "name": "Hapa Second Brain",
   "display_name": "Hapa Second Brain",
   "status": "active-local-private",
   "role": "Local-first memory, retrieval, provenance, and Hapa ecosystem context node.",
