@@ -290,6 +290,24 @@ class RegistrationTests(unittest.TestCase):
             alias.symlink_to(self.wiki, target_is_directory=True)
             self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'desktop-node',declared,source))
 
+    def test_desktop_wrapper_requires_explicit_exact_child_root(self):
+        declared=self.request['nodeId']
+        wrapper=self.root/declared
+        root=wrapper/'app'
+        root.mkdir(parents=True)
+        relative=f'Nodes/In-Flight/Desktop/{declared}.md'
+        item=n.stable_id('hapa_wiki',relative)
+        source={'manifestPath':str(root/'hapa-node.json'),'label':'Hapa Emoji Keyboard',
+                'manifest':{'desktopDiscoveryRoot':str(wrapper),'implementation_root':str(root)}}
+        metadata={'path':str(wrapper),'manifest':{},'source_origin':'desktop_node_scan'}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory=sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES (?,'hapa_wiki',?,'hapa_node',?)",(item,relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node','hapa emoji keyboard','hapa_node',?,?)",(item,relative))
+            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
+            source['manifest']['implementation_root']=str(wrapper)
+            self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'desktop-node',declared,source))
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:

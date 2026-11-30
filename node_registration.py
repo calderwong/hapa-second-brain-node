@@ -250,6 +250,10 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     root=Path(source['manifestPath']).parent
     native_manifest=source.get('manifest',{})
     paths={str(root):source['manifestPath']}
+    wrapper=native_manifest.get('desktopDiscoveryRoot')
+    wrapper_matches=wrapper==str(root.parent) and root.parent.name==declared_id and native_manifest.get('implementation_root')==str(root)
+    if wrapper_matches:
+        paths[wrapper]=None
     alias=native_manifest.get('desktopAlias')
     if isinstance(alias,str):
         alias_path=Path(alias)
@@ -270,9 +274,10 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     declared_path_match=scan_root==str(root) and relative==f'Nodes/In-Flight/Desktop/{declared_id}.md'
     fail_unless(path_match or declared_path_match,'desktop_discovery_binding_mismatch')
     manifest_match=(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id'))==declared_id
-                    and metadata.get('manifest_path')==paths[scan_root])
+                    and paths[scan_root] is not None and metadata.get('manifest_path')==paths[scan_root])
     root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
-                    and scan_root==str(root) and root.name==declared_id
+                    and ((scan_root==str(root) and root.name==declared_id)
+                         or (wrapper_matches and scan_root==wrapper))
                     and item['item_id']==stable_id('hapa_wiki',relative))
     label_match=node['label_norm']==normalize(source['label'])
     scanned_name=(manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')) if isinstance(manifest,dict) else None
