@@ -254,9 +254,9 @@ def desktop_discovery(con,discovery_id,declared_id,source):
                     and root.name==declared_id and item['item_id']==stable_id('hapa_wiki',relative))
     label_match=node['label_norm']==normalize(source['label'])
     scanned_name=(manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')) if isinstance(manifest,dict) else None
-    historical_root_label=(manifest_match and scanned_name==source['label']
-                           and node['label_norm']==normalize(root.name) and root.name==declared_id)
-    fail_unless((manifest_match or root_only_scan) and (label_match or historical_root_label),
+    historical_scan_label=(manifest_match and scanned_name==source['label'] and root.name==declared_id
+                           and node['label_norm']==normalize(item['title']))
+    fail_unless((manifest_match or root_only_scan) and (label_match or historical_scan_label),
                 'desktop_discovery_binding_mismatch')
     return {'item':dict(item),'node':dict(node)}
 

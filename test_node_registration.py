@@ -233,7 +233,7 @@ class RegistrationTests(unittest.TestCase):
                                expectedDigest=saved['head']['digest'],sourceSha256=self.filehash(self.page))
         self.assertEqual(revision['record']['derivedNodeId'],node_id)
 
-    def test_historical_root_label_requires_explicit_scanned_name(self):
+    def test_historical_scan_label_requires_exact_scanned_name(self):
         declared = self.request['nodeId']
         root = self.root / declared
         root.mkdir()
@@ -244,9 +244,9 @@ class RegistrationTests(unittest.TestCase):
                     'manifest':{'canonical_id':declared,'display_name':source['label']}}
         with sqlite3.connect(self.db) as con:
             con.row_factory = sqlite3.Row
-            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json,title) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?,'Former Desktop Name')",(relative,json.dumps(metadata)))
             con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node',?,'hapa_node','desktop-item',?)",
-                        (n.normalize(declared),relative))
+                        (n.normalize('Former Desktop Name'),relative))
             self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
             metadata['manifest']['display_name']='Wrong Display Name'
             con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
