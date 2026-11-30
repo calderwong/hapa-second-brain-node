@@ -247,24 +247,36 @@ def declared_legacy_labels(node_id,source):
 
 def desktop_discovery(con,discovery_id,declared_id,source):
     node=con.execute('SELECT * FROM hapa_nodes WHERE node_id=?',(discovery_id,)).fetchone()
-    relative='Nodes/In-Flight/Desktop/'+declared_id+'.md'
-    fail_unless(node is not None and node['node_type']=='hapa_node' and node['source_path']==relative,
-                'desktop_discovery_binding_mismatch')
+    root=Path(source['manifestPath']).parent
+    native_manifest=source.get('manifest',{})
+    paths={str(root):source['manifestPath']}
+    alias=native_manifest.get('desktopAlias')
+    if isinstance(alias,str):
+        alias_path=Path(alias)
+        if alias_path.is_absolute() and alias_path.is_symlink() and alias_path.resolve()==root:
+            paths[alias]=str(alias_path/'hapa-node.json')
+    fail_unless(node is not None and node['node_type']=='hapa_node','desktop_discovery_binding_mismatch')
+    relative=node['source_path']
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=? AND kind='hapa_node'",
                      (node['item_id'],relative)).fetchone()
     fail_unless(item is not None,'desktop_discovery_binding_mismatch')
     metadata=json.loads(item['metadata_json'] or '{}')
     manifest=metadata.get('manifest') if isinstance(metadata,dict) else None
-    root=Path(source['manifestPath']).parent
-    fail_unless(isinstance(metadata,dict) and metadata.get('source_origin')=='desktop_node_scan'
-                and metadata.get('path')==str(root),'desktop_discovery_binding_mismatch')
+    scan_root=metadata.get('path') if isinstance(metadata,dict) else None
+    fail_unless(isinstance(scan_root,str) and scan_root in paths
+                and metadata.get('source_origin')=='desktop_node_scan','desktop_discovery_binding_mismatch')
+    scan_slug=normalize(Path(scan_root).name).replace(' ','-')
+    path_match=relative==f'Nodes/In-Flight/Desktop/{scan_slug}.md'
+    declared_path_match=scan_root==str(root) and relative==f'Nodes/In-Flight/Desktop/{declared_id}.md'
+    fail_unless(path_match or declared_path_match,'desktop_discovery_binding_mismatch')
     manifest_match=(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id'))==declared_id
-                    and metadata.get('manifest_path')==source['manifestPath'])
+                    and metadata.get('manifest_path')==paths[scan_root])
     root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
-                    and root.name==declared_id and item['item_id']==stable_id('hapa_wiki',relative))
+                    and scan_root==str(root) and root.name==declared_id
+                    and item['item_id']==stable_id('hapa_wiki',relative))
     label_match=node['label_norm']==normalize(source['label'])
     scanned_name=(manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')) if isinstance(manifest,dict) else None
-    historical_scan_label=(manifest_match and scanned_name==source['label'] and root.name==declared_id
+    historical_scan_label=(manifest_match and scanned_name==source['label']
                            and node['label_norm']==normalize(item['title']))
     fail_unless((manifest_match or root_only_scan) and (label_match or historical_scan_label),
                 'desktop_discovery_binding_mismatch')
