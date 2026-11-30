@@ -33,9 +33,26 @@ IDs use the owner's existing functions exactly:
   runs to spaces. These are legacy native ID rules, not security hashes.
 - Search rowid uses the existing SHA-256-based `stable_fts_rowid` rule.
 
-Exact declared IDs and all source bytes are retained separately. Normalized ID,
-same-name, source-path, native-ID and FTS-rowid collisions refuse. No alias or
-matching display name permits adopting or overwriting an unmanaged record.
+Exact declared IDs and all source bytes are retained separately. Standard
+registration refuses normalized identity, name, source path, native ID and
+search row collisions. An operator can explicitly adopt an existing projection
+using the verified legacy identity procedure below.
+
+## Adopt one verified legacy projection
+
+Registration at revision zero accepts an optional `adoptLegacy` object with
+`nodeId` and `projectionDigest`. Supply the actual legacy node ID. Use the
+owner module's `existing_projection` and `digest` with a query-only connection
+to compute the digest of the exact bound Wiki item, node, and sole search row.
+Review that binding and run `register` without `--apply` before writing. The
+plan must show one new source-text row and one registration revision.
+
+Adoption preserves the existing item, node ID, skill links and search row.
+A changed fingerprint or competing declaration refuses the request.
+`check` verifies both current source files and the preserved projection.
+It reports `projectionCurrent: false` because search retains its legacy
+content. Later revisions retain the adopted node ID and use the normal
+expected-head rule.
 
 ## Source history and immutable projection
 
