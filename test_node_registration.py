@@ -184,6 +184,27 @@ class RegistrationTests(unittest.TestCase):
             con.execute("INSERT INTO item_fts(rowid,item_id,title) VALUES (10,?,'Unexpected lookup')",(item,))
         self.assert_error('native_projection_drift',lambda:n.run('check',selector,self.db))
 
+    def test_first_wiki_registration_preserves_existing_desktop_discovery(self):
+        declared = self.request['nodeId']
+        relative = f'Nodes/In-Flight/Desktop/{declared}.md'
+        source = {'manifestPath':str(self.manifest),'label':'Hapa Emoji Keyboard'}
+        metadata = {'path':str(self.manifest.parent),'manifest_path':str(self.manifest),
+                    'source_origin':'desktop_node_scan','manifest':{'id':declared}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",(relative,json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node','hapa emoji keyboard','hapa_node','desktop-item',?)",(relative,))
+            desktop = n.desktop_discovery(con,'desktop-node',declared,source)
+        self.assert_error('unmanaged_node_or_name_collision',lambda:self.register())
+        self.assert_error('legacy_projection_digest_conflict',lambda:self.register(
+            preserveDesktop={'nodeId':'desktop-node','projectionDigest':'0'*64}))
+        saved = self.register(preserveDesktop={'nodeId':'desktop-node','projectionDigest':n.digest(desktop)})
+        self.assertEqual(saved['record']['derivedNodeId'],'hapa_node:905b9eec3bbe740c')
+        self.assertEqual(saved['record']['preservedDesktop']['nodeId'],'desktop-node')
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source),desktop)
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:

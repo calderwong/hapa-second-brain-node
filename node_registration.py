@@ -193,10 +193,13 @@ def preserved_projection(con,node_id):
     return first['nativeProjection']
 
 
-def check_collisions(con,node_id,item_id,derived_id,relative,label):
+def check_collisions(con,node_id,item_id,derived_id,relative,label,desktop=None):
     fail_unless(not con.execute('SELECT 1 FROM content_items WHERE item_id=? OR (source_system=? AND external_id=?)',(item_id,'hapa_wiki',relative)).fetchone(),'unmanaged_source_collision')
-    fail_unless(not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=? OR item_id=? OR source_path=? OR label_norm=?',(derived_id,item_id,relative,normalize(label))).fetchone(),'unmanaged_node_or_name_collision')
-    check_declared_namespace(con,node_id)
+    desktop_node=desktop['node']['node_id'] if desktop else ''
+    fail_unless(derived_id!=desktop_node and not con.execute(
+        'SELECT 1 FROM hapa_nodes WHERE node_id!=? AND (node_id=? OR item_id=? OR source_path=? OR label_norm=?)',
+        (desktop_node,derived_id,item_id,relative,normalize(label))).fetchone(),'unmanaged_node_or_name_collision')
+    check_declared_namespace(con,node_id,(desktop['item']['item_id'],) if desktop else ())
     fail_unless(not con.execute('SELECT 1 FROM item_fts WHERE rowid=? OR item_id=?',(fts_rowid(item_id),item_id)).fetchone(),'search_identity_collision')
 
 def check_declared_namespace(con,node_id,existing_items=()):
@@ -274,7 +277,15 @@ def insert(con,table,values):
 def register(con,request,apply=False):
     fields=('operationId','nodeId','relativePath','sourceSha256','manifestPath','manifestSha256','expectedRevision','expectedDigest','actor')
     adoption=request.get('adoptLegacy') if isinstance(request,dict) else None
-    exact(request,fields+('adoptLegacy',) if adoption is not None else fields)
+    desktop_request=request.get('preserveDesktop') if isinstance(request,dict) else None
+    extras=tuple(k for k,v in (('adoptLegacy',adoption),('preserveDesktop',desktop_request)) if v is not None)
+    exact(request,fields+extras)
+    fail_unless(adoption is None or desktop_request is None,'mutually_exclusive_discovery_modes')
+    if desktop_request is not None:
+        exact(desktop_request,('nodeId','projectionDigest'))
+        text(desktop_request['nodeId'])
+        expected=desktop_request['projectionDigest']
+        fail_unless(isinstance(expected,str) and re.fullmatch(r'[0-9a-f]{64}',expected),'invalid_legacy_projection_digest')
     if adoption is not None:
         extra=tuple(key for key in ('desktopDiscoveryId','searchRowIds') if isinstance(adoption,dict) and key in adoption)
         exact(adoption,('nodeId','projectionDigest')+extra)
@@ -308,7 +319,7 @@ def register(con,request,apply=False):
     timestamp=now()
     native=projection(source,node_id,item_id,derived_id,text_id,timestamp)
     if current:
-        fail_unless(adoption is None,'legacy_adoption_requires_genesis')
+        fail_unless(adoption is None and desktop_request is None,'legacy_adoption_requires_genesis')
         genesis=preserved_projection(con,node_id)
         derived_id=genesis['hapa_nodes']['node_id']
         fail_unless(current['itemId']==item_id and current['derivedNodeId']==derived_id and current['source']['path']==source['path'] and current['source']['manifestPath']==source['manifestPath'],'source_owner_binding_changed')
@@ -331,7 +342,11 @@ def register(con,request,apply=False):
         additions={'content_texts':native['content_texts']}
         native={**existing,**additions}
     else:
-        check_collisions(con,node_id,item_id,derived_id,source['relativePath'],source['label'])
+        desktop=None
+        if desktop_request is not None:
+            desktop=desktop_discovery(con,desktop_request['nodeId'],node_id,source)
+            fail_unless(digest(desktop)==desktop_request['projectionDigest'],'legacy_projection_digest_conflict')
+        check_collisions(con,node_id,item_id,derived_id,source['relativePath'],source['label'],desktop)
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
         additions=native
     revision=current_head['revision']+1
@@ -343,6 +358,8 @@ def register(con,request,apply=False):
             'sourcePolicy':'source-attributed inert snapshot; no runtime activation, canon or permission grant'}
     if adoption is not None:
         record['adoptedLegacy']=adoption
+    if desktop_request is not None:
+        record['preservedDesktop']=desktop_request
     record_digest=digest(record)
     if apply:
         schema(con,True)
