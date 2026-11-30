@@ -59,7 +59,10 @@ When the same checkout also has an In-Flight Desktop discovery projection,
 `desktop_discovery` to verify its Desktop scan origin, manifest identity and
 manifest path. Compute `projectionDigest` over the object with `wiki` and
 `desktop` keys that hold the verified projections. The Desktop discovery
-remains intact. Other duplicate identity claims still refuse the request.
+remains intact. A Desktop scan recorded before a manifest existed can bind
+through the exact checkout root, declared directory name, and scanner-derived
+item ID. This case requires absent manifest metadata. Other duplicate
+identity claims still refuse the request.
 
 ## Source history and immutable projection
 
