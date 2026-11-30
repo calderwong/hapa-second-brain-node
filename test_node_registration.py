@@ -119,6 +119,30 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(revision['record']['derivedNodeId'],'legacy-node')
         self.assertEqual(revision['head']['revision'],2)
 
+    def test_adoption_preserves_bound_desktop_item_without_node_row(self):
+        request=self.legacy_request()
+        k=request['nodeId']
+        root=self.manifest.parent
+        relative=f"Nodes/In-Flight/Desktop/{n.normalize(root.name).replace(' ','-')}.md"
+        item=n.stable_id('hapa_wiki',relative)
+        metadata={'source_origin':'desktop_node_scan','path':str(root),
+                  'manifest_path':str(self.manifest),'manifest':{'node_id':k,'display_name':'Hapa Emoji Keyboard'}}
+        with sqlite3.connect(self.db) as con:
+            con.row_factory=sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES (?,'hapa_wiki',?,'hapa_node',?)",(item,relative,json.dumps(metadata)))
+            con.execute("INSERT INTO item_fts(rowid,item_id,title) VALUES (12,?,'Historical Desktop search')",(item,))
+            source=n.inputs(con,request)
+            wiki=n.existing_projection(con,n.stable_id('hapa_wiki',request['relativePath']),'legacy-node',request['relativePath'],source['label'])
+            desktop=n.desktop_search_discovery(con,item,k,source)
+        self.assert_error('unmanaged_declared_identity_collision',lambda:n.run('register',request,self.db))
+        request['adoptLegacy'].update(desktopSearchItemId=item,projectionDigest=n.digest({'wiki':wiki,'desktopSearch':desktop}))
+        saved=n.run('register',request,self.db,True)
+        self.assertEqual(saved['record']['retainedDesktopSearch'],desktop)
+        self.assertTrue(n.run('check',{'nodeId':k},self.db)['projectionMatchesGenesis'])
+        with sqlite3.connect(self.db) as con:
+            con.execute("UPDATE item_fts SET title='Changed search' WHERE rowid=12")
+        self.assert_error('native_projection_drift',lambda:n.run('check',{'nodeId':k},self.db))
+
     def test_adoption_preserves_explicit_desktop_discovery(self):
         request = self.legacy_request()
         declared = request['nodeId']

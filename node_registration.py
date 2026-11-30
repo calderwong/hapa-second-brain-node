@@ -193,6 +193,10 @@ def preserved_projection(con,node_id):
     first=load_row(con,con.execute('SELECT * FROM '+TABLE+' WHERE declared_node_id=? AND revision=1',(node_id,)).fetchone())
     fail_unless(first is not None,'registration_genesis_missing')
     native_rows(con,first['nativeProjection'])
+    if first.get('retainedDesktopSearch'):
+        retained=first['retainedDesktopSearch']
+        actual=desktop_search_discovery(con,retained['content_items']['item_id'],node_id,first['source'])
+        fail_unless(actual==retained,'native_projection_drift',{'table':'desktop_search'})
     return first['nativeProjection']
 
 
@@ -300,6 +304,27 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     return {'item':dict(item),'node':dict(node)}
 
 
+def desktop_search_discovery(con,item_id,declared_id,source):
+    root=Path(source['manifestPath']).parent
+    slug=normalize(root.name).replace(' ','-')
+    relative=f'Nodes/In-Flight/Desktop/{slug}.md'
+    item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=? AND kind='hapa_node'",
+                     (item_id,relative)).fetchone()
+    rows=con.execute('SELECT rowid,* FROM item_fts WHERE item_id=? ORDER BY rowid',(item_id,)).fetchall()
+    fail_unless(item is not None and item_id==stable_id('hapa_wiki',relative) and len(rows)==1
+                and not con.execute('SELECT 1 FROM hapa_nodes WHERE item_id=? OR source_path=?',(item_id,relative)).fetchone(),
+                'desktop_search_binding_mismatch')
+    metadata=json.loads(item['metadata_json'] or '{}')
+    manifest=metadata.get('manifest') or {}
+    identities=[manifest[key] for key in ('id','canonical_id','node_id') if manifest.get(key)]
+    scanned_name=manifest.get('name') or manifest.get('display_name') or manifest.get('displayName')
+    fail_unless(metadata.get('source_origin')=='desktop_node_scan' and metadata.get('path')==str(root)
+                and metadata.get('manifest_path')==source['manifestPath'] and identities
+                and all(value==declared_id for value in identities) and scanned_name==source['label'],
+                'desktop_search_binding_mismatch')
+    return {'content_items':dict(item),'item_fts':[dict(rows[0])]}
+
+
 def projection(source,node_id,item_id,derived_id,text_id,timestamp):
     relative=source['relativePath'];label=source['label'];description=source['description']
     metadata={'path':source['path'],'relative_path':relative,'root':'Nodes','subtype':'Existing','extension':'.md',
@@ -331,10 +356,13 @@ def register(con,request,apply=False):
         expected=desktop_request['projectionDigest']
         fail_unless(isinstance(expected,str) and re.fullmatch(r'[0-9a-f]{64}',expected),'invalid_legacy_projection_digest')
     if adoption is not None:
-        extra=tuple(key for key in ('desktopDiscoveryId','searchRowIds') if isinstance(adoption,dict) and key in adoption)
+        extra=tuple(key for key in ('desktopDiscoveryId','desktopSearchItemId','searchRowIds') if isinstance(adoption,dict) and key in adoption)
         exact(adoption,('nodeId','projectionDigest')+extra)
         if 'desktopDiscoveryId' in adoption:
             text(adoption['desktopDiscoveryId'])
+        if 'desktopSearchItemId' in adoption:
+            text(adoption['desktopSearchItemId'])
+            fail_unless('desktopDiscoveryId' not in adoption,'mutually_exclusive_discovery_modes')
         if 'searchRowIds' in adoption:
             rowids=adoption['searchRowIds']
             fail_unless(isinstance(rowids,list) and 2<=len(rowids)<=8
@@ -363,6 +391,7 @@ def register(con,request,apply=False):
     text_id=stable_id('txt',item_id,'node_registration_markdown',source['sha256'],source['manifestSha256'])
     timestamp=now()
     native=projection(source,node_id,item_id,derived_id,text_id,timestamp)
+    retained_desktop_search=None
     if current:
         fail_unless(adoption is None and desktop_request is None,'legacy_adoption_requires_genesis')
         genesis=preserved_projection(con,node_id)
@@ -377,11 +406,16 @@ def register(con,request,apply=False):
         desktop=desktop_discovery(con,desktop_id,node_id,source) if desktop_id else None
         existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id,adoption.get('searchRowIds'),declared_legacy_labels(node_id,source))
         existing_items=(item_id,desktop['item']['item_id']) if desktop else (item_id,)
+        if adoption.get('desktopSearchItemId'):
+            retained_desktop_search=desktop_search_discovery(con,adoption['desktopSearchItemId'],node_id,source)
+            existing_items+=(adoption['desktopSearchItemId'],)
         check_declared_namespace(con,node_id,existing_items)
         canonical_id=stable_id('hapa_node',normalize(node_id))
         fail_unless(canonical_id in (derived_id,desktop_id) or not con.execute('SELECT 1 FROM hapa_nodes WHERE node_id=?',(canonical_id,)).fetchone(),
                     'unmanaged_node_or_name_collision')
         actual=digest({'wiki':existing,'desktop':desktop} if desktop else existing)
+        if retained_desktop_search is not None:
+            actual=digest({'wiki':existing,'desktopSearch':retained_desktop_search})
         fail_unless(actual==adoption['projectionDigest'],'legacy_projection_digest_conflict',{'actualDigest':actual})
         fail_unless(not con.execute('SELECT 1 FROM content_texts WHERE text_id=?',(text_id,)).fetchone(),'source_text_collision')
         additions={'content_texts':native['content_texts']}
@@ -406,6 +440,8 @@ def register(con,request,apply=False):
             'sourcePolicy':'source-attributed inert snapshot; no runtime activation, canon or permission grant'}
     if adoption is not None:
         record['adoptedLegacy']=adoption
+    if retained_desktop_search is not None:
+        record['retainedDesktopSearch']=retained_desktop_search
     if desktop_request is not None:
         record['preservedDesktop']=desktop_request
         if desktop_request['nodeId']==derived_id:
