@@ -69,6 +69,21 @@ set of two to eight IDs in `adoptLegacy.searchRowIds` and supply that set to
 `existing_projection` when computing the digest. The operation preserves all
 rows. Extra, missing or changed rows fail verification.
 
+## Register the first Wiki source alongside Desktop discovery
+
+When the app already has an exact Desktop scan but no Existing Wiki record,
+use `preserveDesktop` with the scan's `nodeId` and `projectionDigest`.
+Compute the digest with the owner module's `desktop_discovery`. It requires
+the exact root and project identity. An older directory-name label qualifies
+when the scanned manifest contains the exact current display name.
+
+Review the dry-run result before applying. If the Desktop scan already owns
+the deterministic canonical node ID, the operation keeps that native node
+and adds its exact Wiki source, search entry, and registration history. The
+receipt reports `sharedDesktopIdentity: true` and readback distinguishes the
+preserved Desktop projection from the latest Wiki source. If the IDs differ,
+the new Wiki projection gets its own node and the verified scan stays intact.
+
 ## Source history and immutable projection
 
 `node_registration_revisions` stores complete exact Markdown and app-manifest
