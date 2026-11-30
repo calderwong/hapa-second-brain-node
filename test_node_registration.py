@@ -253,6 +253,25 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(n.RegistrationError):
                 n.desktop_discovery(con,'desktop-node',declared,source)
 
+    def test_legacy_wiki_label_must_match_an_exact_manifest_alias(self):
+        request = self.legacy_request()
+        item = 'hapa_wiki:ff049fac49c8b877'
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("UPDATE content_items SET title='Old Wiki Name' WHERE item_id=?",(item,))
+            con.execute("UPDATE hapa_nodes SET label_norm='old wiki name' WHERE node_id='legacy-node'")
+            self.assert_error('legacy_node_binding_mismatch',lambda:n.existing_projection(
+                con,item,'legacy-node',request['relativePath'],'Hapa Emoji Keyboard'))
+            exact=n.existing_projection(con,item,'legacy-node',request['relativePath'],
+                                       'Hapa Emoji Keyboard',legacy_labels=['Old Wiki Name'])
+        manifest=json.loads(self.manifest.read_text())
+        manifest['aliases']=['Old Wiki Name']
+        self.manifest.write_text(json.dumps(manifest))
+        request['manifestSha256']=self.filehash(self.manifest)
+        request['adoptLegacy']['projectionDigest']=n.digest(exact)
+        result=n.run('register',request,self.db,True)
+        self.assertEqual(result['record']['derivedNodeId'],'legacy-node')
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:

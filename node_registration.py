@@ -217,7 +217,7 @@ def check_declared_namespace(con,node_id,existing_items=()):
             fail_unless(not declaration or normalize(str(declaration))!=normalize(node_id),'unmanaged_declared_identity_collision',{'itemId':row['item_id']})
 
 
-def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,search_rowids=None):
+def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,search_rowids=None,legacy_labels=()):
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=?", (item_id,relative)).fetchone()
     nodes=con.execute("SELECT * FROM hapa_nodes WHERE item_id=? OR source_path=? OR label_norm=?", (item_id,relative,normalize(label))).fetchall()
     nodes=[node for node in nodes if node['node_id']!=desktop_id]
@@ -230,9 +230,19 @@ def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,searc
         fail_unless([row['rowid'] for row in search]==search_rowids,'legacy_search_rowid_conflict')
         search_projection=[dict(row) for row in search]
     node=nodes[0]
+    same_label=node['label_norm']==normalize(label)
+    known_legacy_label=(node['label_norm']==normalize(item['title'])
+                        and node['label_norm'] in {normalize(value) for value in legacy_labels})
     fail_unless(node['node_id']==node_id and node['item_id']==item_id and node['source_path']==relative
-                and node['label_norm']==normalize(label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
+                and (same_label or known_legacy_label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
     return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':search_projection}
+
+
+def declared_legacy_labels(node_id,source):
+    aliases=source['manifest'].get('aliases',[])
+    if not isinstance(aliases,list):
+        aliases=[]
+    return [node_id,*[value for value in aliases if isinstance(value,str)]]
 
 
 def desktop_discovery(con,discovery_id,declared_id,source):
@@ -335,7 +345,7 @@ def register(con,request,apply=False):
         derived_id=adoption['nodeId']
         desktop_id=adoption.get('desktopDiscoveryId')
         desktop=desktop_discovery(con,desktop_id,node_id,source) if desktop_id else None
-        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id,adoption.get('searchRowIds'))
+        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id,adoption.get('searchRowIds'),declared_legacy_labels(node_id,source))
         existing_items=(item_id,desktop['item']['item_id']) if desktop else (item_id,)
         check_declared_namespace(con,node_id,existing_items)
         canonical_id=stable_id('hapa_node',normalize(node_id))
