@@ -36,6 +36,16 @@ slugs and externally altered projections refuse; reconcile instead of overwritin
 Owner labels are provenance, **not authentication**; this local CLI relies on
 OS permissions and explicit operator invocation.
 
+## Move a managed source
+
+Use a one-document manifest with the same owner, slug, title and body at the
+destination. Run the catalog command with the destination root and
+`--relocate-from CURRENT_REVISION` to plan the move. Use the exact revision
+from the current catalog receipt. Add `--apply`, then run ordinary `--check`
+from the destination. The move preserves the existing article ID and appends
+a revision. A stale revision, changed content, changed owner or missing
+managed article refuses the move.
+
 Search/read via existing articles UI, `/api/articles/{slug}` or CLI. The new
 seven entry slugs include the mandatory `hapa-shared-grounding-v1`, then
 `hapa-agent-start-v1`, `hapa-agent-onboarding-v1`,
