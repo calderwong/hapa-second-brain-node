@@ -248,6 +248,9 @@ class RegistrationTests(unittest.TestCase):
             con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node',?,'hapa_node','desktop-item',?)",
                         (n.normalize('Former Desktop Name'),relative))
             self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
+            metadata['manifest']['node_id']=metadata['manifest'].pop('canonical_id')
+            con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
+            self.assertEqual(n.desktop_discovery(con,'desktop-node',declared,source)['node']['node_id'],'desktop-node')
             metadata['manifest']['display_name']='Wrong Display Name'
             con.execute("UPDATE content_items SET metadata_json=? WHERE item_id='desktop-item'",(json.dumps(metadata),))
             with self.assertRaises(n.RegistrationError):
