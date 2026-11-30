@@ -99,6 +99,13 @@ also match. For a direct child checkout, use `desktopDiscoveryRoot` for the
 exact named parent and `implementation_root` for the native child. That
 parent must be a historical scanner item with no manifest of its own.
 
+Historical scanner manifests may identify the node as `id`, `canonical_id`,
+or `node_id`. When all three are absent, a historical `node_type` may identify
+the node only at the exact native checkout and manifest path. The checkout name
+must match that ID. A service ID formed by adding `-node` to the checkout name
+also requires the current manifest's `node_type` to match. A conflicting
+explicit historical ID prevents fallback to the type.
+
 A scanned manifest's exact current display name can verify an older Desktop
 label when the stored scan item has that same historical title. A verified
 Desktop scan can occupy the deterministic node ID while adoption retains an
