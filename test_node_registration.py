@@ -164,6 +164,26 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(n.RegistrationError):
                 n.desktop_discovery(con,'desktop-node',declared,source)
 
+    def test_adoption_preserves_exact_multiple_search_rows(self):
+        request = self.legacy_request()
+        item = 'hapa_wiki:ff049fac49c8b877'
+        with sqlite3.connect(self.db) as con:
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO item_fts(rowid,item_id,title) VALUES (9,?,'Second historical lookup')",(item,))
+            projection = n.existing_projection(con,item,'legacy-node',request['relativePath'],
+                                               'Hapa Emoji Keyboard',search_rowids=[8,9])
+        self.assert_error('legacy_projection_ambiguous',lambda:n.run('register',request,self.db,True))
+        request['adoptLegacy'].update(searchRowIds=[8,10],projectionDigest=n.digest(projection))
+        self.assert_error('legacy_search_rowid_conflict',lambda:n.run('register',request,self.db,True))
+        request['adoptLegacy']['searchRowIds']=[8,9]
+        n.run('register',request,self.db,True)
+        selector={'nodeId':request['nodeId']}
+        self.assertTrue(n.run('check',selector,self.db)['projectionMatchesGenesis'])
+        with sqlite3.connect(self.db) as con:
+            self.assertEqual(con.execute('SELECT rowid FROM item_fts WHERE item_id=? ORDER BY rowid',(item,)).fetchall(),[(8,),(9,)])
+            con.execute("INSERT INTO item_fts(rowid,item_id,title) VALUES (10,?,'Unexpected lookup')",(item,))
+        self.assert_error('native_projection_drift',lambda:n.run('check',selector,self.db))
+
     def test_adoption_refuses_shifted_projection_and_duplicate_claim(self):
         request = self.legacy_request()
         with sqlite3.connect(self.db) as con:

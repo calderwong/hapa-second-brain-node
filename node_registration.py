@@ -175,6 +175,11 @@ def latest(con,node_id):
 
 def native_rows(con,projection):
     for table,expected in projection.items():
+        if table=='item_fts' and isinstance(expected,list):
+            rows=con.execute('SELECT rowid,* FROM item_fts WHERE item_id=? ORDER BY rowid',
+                             (expected[0]['item_id'],)).fetchall()
+            fail_unless([dict(row) for row in rows]==expected,'native_projection_drift',{'table':table})
+            continue
         key=NATIVE_TABLE_KEYS[table]
         select='rowid,' if table=='item_fts' else ''
         row=con.execute('SELECT '+select+'* FROM '+table+' WHERE '+key+'=?',(expected[key],)).fetchone()
@@ -209,16 +214,22 @@ def check_declared_namespace(con,node_id,existing_items=()):
             fail_unless(not declaration or normalize(str(declaration))!=normalize(node_id),'unmanaged_declared_identity_collision',{'itemId':row['item_id']})
 
 
-def existing_projection(con,item_id,node_id,relative,label,desktop_id=None):
+def existing_projection(con,item_id,node_id,relative,label,desktop_id=None,search_rowids=None):
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=?", (item_id,relative)).fetchone()
     nodes=con.execute("SELECT * FROM hapa_nodes WHERE item_id=? OR source_path=? OR label_norm=?", (item_id,relative,normalize(label))).fetchall()
     nodes=[node for node in nodes if node['node_id']!=desktop_id]
-    search=con.execute("SELECT rowid,* FROM item_fts WHERE item_id=?", (item_id,)).fetchall()
-    fail_unless(item is not None and len(nodes)==1 and len(search)==1,'legacy_projection_ambiguous')
+    search=con.execute("SELECT rowid,* FROM item_fts WHERE item_id=? ORDER BY rowid", (item_id,)).fetchall()
+    fail_unless(item is not None and len(nodes)==1,'legacy_projection_ambiguous')
+    if search_rowids is None:
+        fail_unless(len(search)==1,'legacy_projection_ambiguous')
+        search_projection=dict(search[0])
+    else:
+        fail_unless([row['rowid'] for row in search]==search_rowids,'legacy_search_rowid_conflict')
+        search_projection=[dict(row) for row in search]
     node=nodes[0]
     fail_unless(node['node_id']==node_id and node['item_id']==item_id and node['source_path']==relative
                 and node['label_norm']==normalize(label) and node['node_type']=='existing_node','legacy_node_binding_mismatch')
-    return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':dict(search[0])}
+    return {'content_items':dict(item),'hapa_nodes':dict(node),'item_fts':search_projection}
 
 
 def desktop_discovery(con,discovery_id,declared_id,source):
@@ -265,10 +276,15 @@ def register(con,request,apply=False):
     adoption=request.get('adoptLegacy') if isinstance(request,dict) else None
     exact(request,fields+('adoptLegacy',) if adoption is not None else fields)
     if adoption is not None:
-        extra=('desktopDiscoveryId',) if isinstance(adoption,dict) and 'desktopDiscoveryId' in adoption else ()
+        extra=tuple(key for key in ('desktopDiscoveryId','searchRowIds') if isinstance(adoption,dict) and key in adoption)
         exact(adoption,('nodeId','projectionDigest')+extra)
-        if extra:
+        if 'desktopDiscoveryId' in adoption:
             text(adoption['desktopDiscoveryId'])
+        if 'searchRowIds' in adoption:
+            rowids=adoption['searchRowIds']
+            fail_unless(isinstance(rowids,list) and 2<=len(rowids)<=8
+                        and all(type(rowid) is int for rowid in rowids)
+                        and rowids==sorted(set(rowids)),'invalid_legacy_search_rowids')
         text(adoption['nodeId'])
         fail_unless(type(adoption['projectionDigest']) is str and re.fullmatch(r'[0-9a-f]{64}',adoption['projectionDigest']),
                     'invalid_legacy_projection_digest')
@@ -303,7 +319,7 @@ def register(con,request,apply=False):
         derived_id=adoption['nodeId']
         desktop_id=adoption.get('desktopDiscoveryId')
         desktop=desktop_discovery(con,desktop_id,node_id,source) if desktop_id else None
-        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id)
+        existing=existing_projection(con,item_id,derived_id,source['relativePath'],source['label'],desktop_id,adoption.get('searchRowIds'))
         existing_items=(item_id,desktop['item']['item_id']) if desktop else (item_id,)
         check_declared_namespace(con,node_id,existing_items)
         canonical_id=stable_id('hapa_node',normalize(node_id))
