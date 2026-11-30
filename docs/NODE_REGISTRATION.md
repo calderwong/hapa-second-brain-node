@@ -54,6 +54,13 @@ It reports `projectionCurrent: false` because search retains its legacy
 content. Later revisions retain the adopted node ID and use the normal
 expected-head rule.
 
+When the same checkout also has an In-Flight Desktop discovery projection,
+`adoptLegacy.desktopDiscoveryId` can name that one exact node. Use
+`desktop_discovery` to verify its Desktop scan origin, manifest identity and
+manifest path. Compute `projectionDigest` over the object with `wiki` and
+`desktop` keys that hold the verified projections. The Desktop discovery
+remains intact. Other duplicate identity claims still refuse the request.
+
 ## Source history and immutable projection
 
 `node_registration_revisions` stores complete exact Markdown and app-manifest
