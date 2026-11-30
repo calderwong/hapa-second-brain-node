@@ -286,8 +286,8 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     manifest_match=False
     if isinstance(manifest,dict) and paths[scan_root] is not None and metadata.get('manifest_path')==paths[scan_root]:
         scanned_id=manifest.get('id') or manifest.get('canonical_id') or manifest.get('node_id')
-        type_root_matches=(root.name==declared_id or (declared_id==root.name+'-node'
-                           and native_manifest.get('node_type')==declared_id))
+        type_root_matches=(root.name==declared_id or
+                           (path_match and native_manifest.get('node_type')==declared_id))
         exact_type_identity=(not scanned_id and scan_root==str(root) and type_root_matches
                              and manifest.get('node_type')==declared_id)
         manifest_match=scanned_id==declared_id or exact_type_identity
