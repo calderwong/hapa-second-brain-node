@@ -231,10 +231,14 @@ def desktop_discovery(con,discovery_id,declared_id,source):
     fail_unless(item is not None,'desktop_discovery_binding_mismatch')
     metadata=json.loads(item['metadata_json'] or '{}')
     manifest=metadata.get('manifest') if isinstance(metadata,dict) else None
-    fail_unless(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id'))==declared_id
-                and metadata.get('source_origin')=='desktop_node_scan'
-                and metadata.get('manifest_path')==source['manifestPath']
-                and metadata.get('path')==str(Path(source['manifestPath']).parent),'desktop_discovery_binding_mismatch')
+    root=Path(source['manifestPath']).parent
+    fail_unless(isinstance(metadata,dict) and metadata.get('source_origin')=='desktop_node_scan'
+                and metadata.get('path')==str(root),'desktop_discovery_binding_mismatch')
+    manifest_match=(isinstance(manifest,dict) and (manifest.get('id') or manifest.get('canonical_id'))==declared_id
+                    and metadata.get('manifest_path')==source['manifestPath'])
+    root_only_scan=(manifest in (None,{}) and metadata.get('manifest_path') is None
+                    and root.name==declared_id and item['item_id']==stable_id('hapa_wiki',relative))
+    fail_unless(manifest_match or root_only_scan,'desktop_discovery_binding_mismatch')
     return {'item':dict(item),'node':dict(node)}
 
 
