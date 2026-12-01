@@ -48,6 +48,26 @@ dependencies. Other owner citations are provenance, not verified remote grants. 
 export is unsupported. This owner result is a source page, not yet the complete
 Harness token-budgeted composite Avatar mount pack or game observation adapter.
 
+Read commands also accept optional `participant_view` with exact fields
+`{mode:"participant",project_id,match_id,role}`. All three scope strings are
+required. This attenuates an author binding for that single read; a binding
+already scoped to a participant can only request its identical view. Writes
+refuse this field. The unchanged host grant is returned as `access_policy.base_digest`;
+the effective view is bound into `access_policy.digest`. All ranking, mandatory
+records, historical lookup and recursive source checks use the narrowed policy.
+No grant file, namespace, record or quota is modified. Role changes must compile
+fresh context; this route does not authorize replaying author history or native
+checkpoints. Qualification uses synthetic Red/Blue records in a disposable owner,
+including coaching-only hand → old deck/screenshot and cross-owner summary.
+Explicit Avatar-memory citations must name the exact numeric source sequence;
+their optional digest must match. Both that historical revision and the current
+record must be readable. A later public replacement cannot release a private
+historical source already embedded in a derived record. Missing, malformed or
+digest-mismatched citations fail closed.
+Same-namespace `related_records` IDs resolve the source version immediately
+before the derived record's sequence as well as its current version. This keeps
+legacy linked decks/screenshots subject to their original source restrictions.
+
 CLI commands: `capabilities`, `provision`, `append`, `lookup`, `discover`, `query`,
 `mount`, `context`; `--access-file`, `--db`, `--request FILE|-`, `--apply`/default dry-run.
 Use the installed owner source as the exact request schema. No endpoint/identity

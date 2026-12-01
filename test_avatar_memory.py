@@ -84,6 +84,54 @@ class AvatarMemoryTests(unittest.TestCase):
         self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:red','operation_id':'op1'},self.blue())
         self.assertEqual(self.read(self.blue())['records'],[])
 
+    def test_request_scoped_participant_reads_filter_derived_cross_owner_memory(self):
+        self.provision_red()
+        coach={**self.vis,'project_id':'game','match_id':'match1','allowed_roles':['coach']}
+        first=self.append(self.request('coaching-hand','coach-op',content={'text':'game private hand sentinel'},visibility=coach))
+        shared=self.append(self.request('ordinary-history','ordinary-op',first['head'],content={'text':'game unrelated shared history'}))
+        self.append(self.request('old-deck','deck-op',shared['head'],content={'text':'game screenshot derived sentinel'},related_records=['coaching-hand']))
+        self.call('provision',{**self.provision,'namespace_id':'avatar:blue','avatar_id':'blue','operation_id':'provision-blue'},self.blue(),True)
+        summary=self.request('blue-summary','blue-summary-op',namespace_id='avatar:blue',content={'text':'game relayed private hand sentinel'},sources=[{'owner':'hapa-second-brain','contract':m.CONTRACT,'namespace_id':'avatar:red','id':'coaching-hand','revision':'1','digest':first['record']['digest']}])
+        self.append(summary,self.blue())
+        view={'mode':'participant','project_id':'game','match_id':'match1','role':'opponent'}
+        before=self.db.read_bytes();original=copy.deepcopy(self.binding)
+        for ns in ('avatar:red','avatar:blue'):
+            result=self.call('context',{'namespace_id':ns,'query':'game','limit':50,'participant_view':view})
+            self.assertEqual([r['record_id'] for r in result['records']],['ordinary-history'] if ns=='avatar:red' else [])
+            self.assertNotIn('sentinel',json.dumps(result))
+            self.assertEqual(result['access_policy']['base_digest'],m.digest(self.binding))
+            self.assertNotEqual(result['access_policy']['digest'],m.digest(self.binding))
+        self.assertEqual(self.db.read_bytes(),before);self.assertEqual(self.binding,original)
+        coach_result=self.call('context',{'namespace_id':'avatar:blue','query':'game','limit':50,'participant_view':{**view,'role':'coach'}})
+        self.assertEqual(coach_result['records'][0]['record_id'],'blue-summary')
+        self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:blue','operation_id':'blue-summary-op','participant_view':view})
+
+        result=self.call('context',{'namespace_id':'avatar:red','query':'game','limit':50,'participant_view':view})
+        self.assertNotIn('old-deck',[r['record_id'] for r in result['records']])
+        self.assertEqual(len(self.read()['records']),3)
+        # Public replacement does not release the original restricted source
+        # embedded in Blue's historical summary. Direct current record may read.
+        head=self.read()['owner_revision']
+        self.append(self.request('coaching-hand','replace-hand',head,change_type='correct',related_records=['coaching-hand'],content={'text':'game public replacement'}))
+        result=self.call('context',{'namespace_id':'avatar:blue','query':'game','limit':50,'participant_view':view})
+        self.assertEqual(result['records'],[])
+        self.refusal('record_access_denied','lookup',{'namespace_id':'avatar:blue','operation_id':'blue-summary-op','participant_view':view})
+        result=self.call('context',{'namespace_id':'avatar:red','query':'game','limit':50,'participant_view':view})
+        self.assertNotIn('old-deck',[r['record_id'] for r in result['records']])
+        self.assertNotIn('sentinel',json.dumps(result))
+
+    def test_request_view_cannot_broaden_or_write(self):
+        self.provision_red();self.append()
+        view={'mode':'participant','project_id':'game','match_id':'match1','role':'opponent'}
+        read={'namespace_id':'avatar:red','after_sequence':0,'limit':50,'participant_view':view}
+        b={**self.binding,'view':view}
+        self.assertEqual(len(self.call('mount',read,b)['records']),1)
+        for field,value in (('role','coach'),('match_id','match2'),('project_id','other')):
+            self.refusal('participant_scope_cannot_change','mount',{**read,'participant_view':{**view,field:value}},b)
+        self.refusal('participant_view_required','mount',{**read,'participant_view':self.binding['view']})
+        self.refusal('participant_view_read_only','append',{**self.request(),'participant_view':view},apply=True)
+        self.refusal('apply_only_for_writes','mount',read,apply=True)
+
     def test_cas_duplicate_and_source_chain(self):
         self.provision_red();first=self.append();second=self.append(self.request(op='op2',head=first['head'],change_type='correct',related_records=['memory1'],classification='correction',content={'text':'Exact correction'}))
         self.assertEqual(second['record']['parent_digest'],first['record']['digest']);self.assertEqual(len(self.read()['records']),1)

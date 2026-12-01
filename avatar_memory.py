@@ -155,25 +155,56 @@ def readable(con,value,ns,b,seen=None,budget=None):
     key=(ns['namespace_id'],value['record_id'])
     if key in seen or budget[0]<=0 or not permitted(value,ns,b):return False
     budget[0]-=1;seen=seen|{key}
-    dependencies={(ns['namespace_id'],rid) for rid in value['related_records'] if rid!=value['record_id']}
+    dependencies={(ns['namespace_id'],rid,None,None) for rid in value['related_records'] if rid!=value['record_id']}
     for ref in value['sources']:
         if ref.get('owner')=='hapa-second-brain' and ref.get('contract')==CONTRACT:
             target=ref.get('namespace_id')
             if not isinstance(target,str):return False
-            if (target,ref['id'])!=key:dependencies.add((target,ref['id']))
-    for target,rid in sorted(dependencies):
+            if (target,ref['id'])!=key:
+                revision=str(ref.get('revision',''))
+                if not revision.isascii() or not revision.isdecimal() or len(revision)>18 or int(revision)<1:return False
+                dependencies.add((target,ref['id'],int(revision),ref.get('digest')))
+    for target,rid,revision,expected_digest in sorted(dependencies,key=lambda d:(d[0],d[1],d[2] or 0,d[3] or '')):
         try:source_ns=namespace(con,target,b)
         except CharacterError:return False
         row=con.execute(f'SELECT * FROM {RECORDS} WHERE namespace_id=? AND record_id=? ORDER BY sequence DESC LIMIT 1',(target,rid)).fetchone()
         if row is None:return False
         source=record(con,row)
         if source['change_type']=='tombstone' or not readable(con,source,source_ns,b,seen,budget):return False
+        # A later public correction cannot declassify an earlier coaching-only
+        # source embedded in a summary/deck/screenshot. Enforce both policies.
+        if revision is None:
+            # Legacy same-namespace related IDs pin the last source visible at
+            # the derived record's creation sequence, rather than today's body.
+            old=con.execute(f'SELECT * FROM {RECORDS} WHERE namespace_id=? AND record_id=? AND sequence<? ORDER BY sequence DESC LIMIT 1',(target,rid,value['sequence'])).fetchone()
+        else:
+            old=con.execute(f'SELECT * FROM {RECORDS} WHERE namespace_id=? AND record_id=? AND sequence=?',(target,rid,revision)).fetchone()
+        if old is None:return False
+        cited=record(con,old)
+        if expected_digest is not None and cited['digest']!=expected_digest:return False
+        if cited['change_type']=='tombstone':return False
+        if cited['sequence']!=source['sequence'] and not readable(con,cited,source_ns,b,seen,budget):return False
     return True
 
 
 def execute(con,command,r,b,apply=False):
     binding_check(b);finite_json(r)
     if not isinstance(r,dict):raise CharacterError('invalid_memory_request')
+    # A trusted reader may attenuate an author binding for one request. Never
+    # mutate the on-disk grant, widen an existing participant scope, or apply
+    # this facility to a write. All direct and derived sources use this view.
+    if 'participant_view' in r:
+        if command not in ('mount','query','context','lookup','discover') or apply:
+            raise CharacterError('participant_view_read_only')
+        view=r['participant_view']
+        narrowed={**b,'view':view}
+        binding_check(narrowed)
+        if view['mode']!='participant':raise CharacterError('participant_view_required')
+        if b['view']['mode']=='participant' and view!=b['view']:
+            raise CharacterError('participant_scope_cannot_change')
+        result=execute(con,command,{k:v for k,v in r.items() if k!='participant_view'},narrowed,False)
+        result['access_policy']={'epoch':b['epoch'],'digest':digest(narrowed),'base_digest':digest(b),'view':view}
+        return result
     if command=='provision':
         exact(r,('namespace_id','avatar_id','operation_id','sources','reason'),'namespace_request')
         for key in ('namespace_id','avatar_id','operation_id'):text(r[key],key,180)
