@@ -102,8 +102,12 @@ Fresh registrations use `Nodes/Existing`. Later revisions of an adopted page
 remain bound to its original source path.
 
 A Desktop scan may use the scanner slug for its root. A manifest-declared
-`desktopAlias` must be an absolute symlink that resolves to the exact native
-checkout. The indexed scan's path, manifest path and declared identity must
+`desktopAlias` may use an absolute path or the literal form
+`~/Desktop/<declared-id>` for a portable manifest. The portable form admits only
+that exact spelling under the current user's home. Named users, relative
+traversal and shell variables are excluded. In either form the alias must be a
+symlink that resolves to the exact native checkout. The indexed scan's path,
+manifest path and declared identity must
 also match. For a direct child checkout, use `desktopDiscoveryRoot` for the
 exact named parent and `implementation_root` for the native child. That
 parent must be a historical scanner item with no manifest of its own.

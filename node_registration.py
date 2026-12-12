@@ -266,9 +266,14 @@ def desktop_discovery(con,discovery_id,declared_id,source):
         paths[wrapper]=None
     alias=native_manifest.get('desktopAlias')
     if isinstance(alias,str):
-        alias_path=Path(alias)
+        # Only the current user's exact declared Desktop entry is portable.
+        # Do not expand other usernames, shell variables or path components.
+        if alias == f'~/Desktop/{declared_id}':
+            alias_path = Path.home() / 'Desktop' / declared_id
+        else:
+            alias_path = Path(alias)
         if alias_path.is_absolute() and alias_path.is_symlink() and alias_path.resolve()==root:
-            paths[alias]=str(alias_path/'hapa-node.json')
+            paths[str(alias_path)]=str(alias_path/'hapa-node.json')
     fail_unless(node is not None and node['node_type']=='hapa_node','desktop_discovery_binding_mismatch')
     relative=node['source_path']
     item=con.execute("SELECT * FROM content_items WHERE item_id=? AND source_system='hapa_wiki' AND external_id=? AND kind='hapa_node'",

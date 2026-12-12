@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import node_registration as n
 
@@ -356,6 +357,35 @@ class RegistrationTests(unittest.TestCase):
             alias.unlink()
             alias.symlink_to(self.wiki, target_is_directory=True)
             self.assert_error('desktop_discovery_binding_mismatch',lambda:n.desktop_discovery(con,'desktop-node',declared,source))
+
+    def test_portable_desktop_alias_requires_exact_id_and_verified_symlink(self):
+        declared = self.request['nodeId']
+        alias = self.root / 'Desktop' / declared
+        alias.parent.mkdir()
+        alias.symlink_to(self.manifest.parent, target_is_directory=True)
+        relative = f'Nodes/In-Flight/Desktop/{declared}.md'
+        source = {'manifestPath': str(self.manifest), 'label': 'Hapa Emoji Keyboard',
+                  'manifest': {'desktopAlias': f'~/Desktop/{declared}'}}
+        metadata = {'path': str(alias), 'manifest_path': str(alias / 'hapa-node.json'),
+                    'source_origin': 'desktop_node_scan', 'manifest': {'id': declared}}
+        with sqlite3.connect(self.db) as con, patch.object(Path, 'home', return_value=self.root):
+            con.row_factory = sqlite3.Row
+            con.execute("INSERT INTO content_items(item_id,source_system,external_id,kind,metadata_json) VALUES ('desktop-item','hapa_wiki',?,'hapa_node',?)",
+                        (relative, json.dumps(metadata)))
+            con.execute("INSERT INTO hapa_nodes(node_id,label_norm,node_type,item_id,source_path) VALUES ('desktop-node','hapa emoji keyboard','hapa_node','desktop-item',?)", (relative,))
+            def discover():
+                return n.desktop_discovery(con, 'desktop-node', declared, source)
+            self.assertEqual(discover()['item']['item_id'], 'desktop-item')
+            for value in (f'~other/Desktop/{declared}', f'~/Desktop/../Desktop/{declared}',
+                          f'~/Desktop//{declared}', '~/Desktop/other', f'$HOME/Desktop/{declared}'):
+                with self.subTest(alias=value):
+                    source['manifest']['desktopAlias'] = value
+                    self.assert_error('desktop_discovery_binding_mismatch', discover)
+            source['manifest']['desktopAlias'] = f'~/Desktop/{declared}'
+            alias.unlink()
+            self.assert_error('desktop_discovery_binding_mismatch', discover)
+            alias.symlink_to(self.wiki, target_is_directory=True)
+            self.assert_error('desktop_discovery_binding_mismatch', discover)
 
     def test_desktop_wrapper_requires_explicit_exact_child_root(self):
         declared=self.request['nodeId']
