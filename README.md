@@ -1,5 +1,7 @@
 # Hapa Second Brain
 
+[Interface coverage and verification](docs/FEATURE_PARITY.md)
+
 ## Base Hapa Node Standard
 
 This repository now carries the [Base Hapa Node Standard draft and local adoption record](docs/HAPA_NODE.md), including the seven pillars, common I/O Bar, conformance cases, and Second Brain update protocol. Status: **targeting; not assessed**. The source-only specification does not certify this node or activate registrations, telemetry export, or recurring jobs.
