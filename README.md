@@ -343,3 +343,6 @@ records retain their original authorship and terms. No repository-wide license
 grant is currently declared; public source visibility does not grant access to
 the private corpus or permission to republish imported material.
 
+## Source identity
+
+This repository is the configured GitHub source destination for the native Second Brain checkout. Both editions use the same `hapa-second-brain` project ID. Keep one native registration for that owner. Inspect the exact revision before using a tool from another edition. Private memory, databases and credentials remain in local custody.

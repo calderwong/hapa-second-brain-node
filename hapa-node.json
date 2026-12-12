@@ -1,4 +1,6 @@
 {
+  "name": "Hapa Second Brain",
+  "intention": "Make attributable knowledge, intent, evidence and owner routes efficiently retrievable without transferring native ownership.",
   "schema": "hapa.node.manifest.v1",
   "id": "hapa-second-brain",
   "display_name": "Hapa Second Brain",
