@@ -304,6 +304,8 @@ Supporting docs:
 
 ## AI Chat Turn Mining
 
+For a multi-source personal report with voice, compressed Codex sessions, visible replies and updated skills, use the [contribution refresh](docs/CONTRIBUTION_REFRESH.md). Keep raw sources and intermediate receipts in owner storage.
+
 Codex, Grok, ChatGPT, NotebookLM, Gemini, Antigravity, Windsurf, and Hermes conversations can be mined into raw AI chat rows, Hapa turns, Hapa Turn Cards, attribution, and turn search.
 
 ```bash

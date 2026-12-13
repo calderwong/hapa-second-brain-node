@@ -15,6 +15,8 @@ This node mines exported AI conversations into raw source rows, paired Hapa turn
 
 ## Commands
 
+For a multi-source personal report with voice, compressed Codex sessions, visible replies and updated skills, use the [contribution refresh](CONTRIBUTION_REFRESH.md). Keep raw sources and intermediate receipts in owner storage.
+
 ```bash
 python3 second_brain.py import-ai-chats
 python3 second_brain.py turn-sources --platform codex --limit 20
