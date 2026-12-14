@@ -33,17 +33,38 @@ def ym(ts):
         return 'undated'
 
 
+def evidence_index(c):
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='contribution_source_roles'").fetchone():
+        return {}
+    return {r[0]:(r[1],r[2]) for r in c.execute("""select o.event_key,a.classification,a.primary_thread
+                 from contribution_source_roles a join contribution_occurrences o
+                   using(event_key,prompt_digest,response_digest)
+                 where a.rubric='primary-session-v1'""")}
+
+
+def reviewed(row,index):
+    if row['platform'] not in ('hermes','bionic'):
+        return 'person',row['thread_ref']
+    if row['event_key'] not in index:
+        raise ValueError('run_source_roles')
+    return index[row['event_key']]
+
+
 def pairs(c):
     seen=set()
-    for r in c.execute("""select o.platform,o.original_time,o.prompt_words,o.response_words,
+    index=evidence_index(c)
+    for r in c.execute("""select o.event_key,o.platform,o.original_time,o.prompt_words,o.response_words,
                o.response_count,o.turn_id,o.thread_ref,o.is_complete,o.origin,o.disposition,
                t.platform as matched_platform, t.turn_started_at as saved_at
                from contribution_occurrences o left join ai_chat_turns t on t.turn_id=o.turn_id
                where o.disposition in ('input','answer') order by o.event_key"""):
+        side,thread=reviewed(r,index)
+        if side!='person':
+            continue
         if not r['turn_id'] or r['platform']!=r['matched_platform'] or r['turn_id'] in seen:
             raise ValueError('missing_or_reused_turn')
         seen.add(r['turn_id'])
-        yield dict(platform=r['platform'],turn=r['turn_id'],thread=r['thread_ref'],
+        yield dict(platform=r['platform'],turn=r['turn_id'],thread=thread,
               when=r['original_time'] or r['saved_at'],sent=r['prompt_words'],returned=r['response_words'],
               complete=r['is_complete'],n=r['response_count'],origin=r['origin'])
     for r in c.execute("""select t.platform,t.turn_id,t.thread_id,t.user_text,t.turn_started_at,
@@ -64,7 +85,8 @@ def pairs(c):
                   ','.join('?' for i in ids)+')',[r['thread_id']]+ids) if x[1] and x[1].strip()}
         words=brain.word_count('\n'.join(replies[i] for i in ids if i in replies))
         yield dict(platform=r['platform'],turn=r['turn_id'],thread=r['thread_id'],
-                   when=r['turn_started_at'],sent=brain.word_count(authored_text(ask)),
+                   when=(None if r['platform'] in ('notebooklm','windsurf') or r['content_type']=='grok_user_message'
+                         else r['turn_started_at']),sent=brain.word_count(authored_text(ask)),
                    returned=words,complete=int(bool(words)),n=len(replies),origin='owner_export')
 
 
@@ -95,8 +117,11 @@ def sized(c):
                         replyMessages=pair['n'],nonterminal=int(not pair['complete']),
                         partial=int(pair['origin'].endswith('_partial')))
     # Unpaired inputs are additional volume, not completed two-sided exchanges.
-    for row in c.execute("""select platform,original_time,prompt_words,disposition from contribution_occurrences
+    index=evidence_index(c)
+    for row in c.execute("""select event_key,thread_ref,platform,original_time,prompt_words,disposition from contribution_occurrences
                           where disposition in ('unanswered','active','mediaOnly','attachmentOrEmpty')"""):
+        if row['disposition']=='unanswered' and reviewed(row,index)[0]!='person':
+            continue
         label=row['platform']
         period=ym(row['original_time'])
         for slot in (totals,channels[label],months[period],per_year[period[:4] if period!='undated' else period]):
@@ -106,12 +131,13 @@ def sized(c):
                 slot.update(active=1)
             else:
                 slot.update(mediaOrEmpty=1)
-    for row in c.execute("""select m.platform,m.created_at_source,m.content_text from ai_chat_messages m
+    for row in c.execute("""select m.platform,m.created_at_source,m.content_text,m.content_type from ai_chat_messages m
         where m.platform in ('notebooklm','windsurf','grok') and m.role='user'
         and not exists(select 1 from ai_chat_turns t where t.user_message_id=m.message_id)"""):
         if prompt_class(row['content_text'] or '') not in VISIBLE:
             continue
-        period=ym(row['created_at_source'])
+        period=('undated' if label in ('notebooklm','windsurf') or row['content_type']=='grok_user_message'
+                else ym(row['created_at_source']))
         for slot in (totals,channels[row['platform']],months[period],per_year[period[:4] if period!='undated' else period]):
             slot.update(withoutReply=1,additionalSentWords=brain.word_count(authored_text(row['content_text'])))
     for label,channel in channels.items():
@@ -130,13 +156,15 @@ def sized(c):
 def archive(c,accepted):
     n=collections.Counter()
     rest=collections.Counter()
-    for r in c.execute("""select t.platform,t.turn_id,t.thread_id,t.user_text,t.assistant_text,
+    index=evidence_index(c)
+    for r in c.execute("""select o.event_key,t.platform,t.turn_id,t.thread_id,t.user_text,t.assistant_text,
                         o.disposition from ai_chat_turns t left join contribution_occurrences o on o.turn_id=t.turn_id"""):
         n.update(exchanges=1,promptWords=brain.word_count(r['user_text']),
                  responseWords=brain.word_count(r['assistant_text']),
                  promptCharacters=len(r['user_text'] or ''),responseCharacters=len(r['assistant_text'] or ''))
         if r['turn_id'] not in accepted:
-            rest[r['disposition'] or r['platform']+'_other']+=1
+            role=index.get(r['event_key'],(None,None))[0]
+            rest[role or r['disposition'] or r['platform']+'_other']+=1
     n['otherPairs']=sum(rest.values())
     n['turnCards']=c.execute('select count(*) from hapa_turn_cards').fetchone()[0]
     n['threadsWithTurns']=c.execute('select count(distinct thread_id) from ai_chat_turns').fetchone()[0]
@@ -374,6 +402,95 @@ def appearance_digest(accepted,groups,examples):
     return result
 
 
+def chronology(accepted):
+    """Disjoint time and platform cells. Omit unknown dates from dated columns."""
+    cells=collections.defaultdict(collections.Counter)
+    for item in accepted.values():
+        month=ym(item.get('when'))
+        cells[(month,item['platform'])].update(exchanges=1,sentWords=item['sent'],replyWords=item['returned'])
+    return [dict(month=m,platform=p,**cells[m,p]) for m,p in sorted(cells)]
+
+
+def skill_detail(c,accepted):
+    """Use the native associations. Overlapping skills never inflate turn totals."""
+    totals=collections.Counter()
+    distinct=collections.defaultdict(set)
+    cards=collections.defaultdict(set)
+    matched=collections.defaultdict(set)
+    all_dates=collections.defaultdict(list)
+    dates=collections.defaultdict(list)
+    threads=collections.defaultdict(set)
+    for key,tid,card,when in c.execute("""select e.turn_skill_id,e.turn_id,e.card_id,
+            case when t.platform in ('notebooklm','windsurf','grok') then null else t.turn_started_at end
+            from turn_skill_examples e join ai_chat_turns t on t.turn_id=e.turn_id"""):
+        totals[key]+=1
+        distinct[key].add(tid)
+        if card:
+            cards[key].add(card)
+        for d,value in ((all_dates,when),(dates,(accepted.get(tid) or {}).get('when'))):
+            if ym(value)!='undated':
+                d[key].append(datetime.datetime.fromisoformat(value.replace('Z','+00:00'))
+                              .astimezone(datetime.timezone.utc).date().isoformat())
+        if tid in accepted:
+            matched[key].add(tid)
+            threads[key].add((accepted[tid]['platform'],accepted[tid]['thread']))
+    found={}
+    for row in c.execute("""select turn_skill_id,label,skill_family,ask_action,turn_count,
+                           card_count,example_count,repeated_ask_count from turn_skill_clusters order by label"""):
+        key,label,family,action,n,m,e,repeated=row
+        if key in found or totals[key]!=e or len(distinct[key])!=n or len(cards[key])!=m:
+            raise ValueError('skill_detail_count_mismatch')
+        found[key]=dict(label=label,action=action,family=family.replace('_',' '),
+                 turns=n,cards=m,examples=e,repeatedAsks=repeated,
+                 firstSeen=min(all_dates[key],default=None),lastUpdated=max(all_dates[key],default=None),
+                 personal=len(matched[key]),personalThreads=len(threads[key]),
+                 firstPersonal=min(dates[key],default=None),lastPersonal=max(dates[key],default=None))
+    if totals.keys()!=found.keys():
+        raise ValueError('missing_skills')
+    return found
+
+
+def topic_detail(c,labels):
+    """Shared evidence in the recorded watch, read and listen subset. Topics overlap."""
+    if not labels or len(labels)>200 or len(set(labels))!=len(labels) or any(
+           not isinstance(x,str) or not 1<=len(x)<=150 for x in labels):
+        raise ValueError('invalid_topic_labels')
+    topics=collections.defaultdict(set)
+    args=','.join('?' for x in labels)
+    for label,item in c.execute("""select lower(t.label),i.item_id from item_topics i join topics t using(topic_id)
+                where lower(t.label) in ("""+args+""") and i.item_id in
+                (select item_id from exposures where action in ('watched','read','listened'))""",labels):
+        topics[label].add(item)
+    transcripts={}
+    for item,t in c.execute("""select item_id,text from content_texts
+                    where text_type='transcript' and source_system='youtube_transcriptapi'"""):
+        if item in transcripts:
+            raise ValueError('duplicate_transcript')
+        transcripts[item]=brain.word_count(t)
+    evidence=collections.defaultdict(collections.Counter)
+    eligible=set().union(*topics.values())
+    for name,item,n in c.execute("""select s.label,e.item_id,count(*) from skill_evidence e
+                     join skill_inventory s using(skill_id) where e.source_system in
+                     ('reading','prime_video','youtube') group by e.skill_id,e.item_id"""):
+        if item in eligible:
+            evidence[name][item]+=n
+    result=[]
+    for label in labels:
+        if label not in topics:
+            raise ValueError('missing_topic_observations')
+        items=topics[label]
+        overlaps=[]
+        for name,rows in evidence.items():
+            shared=rows.keys() & items
+            if shared:
+                overlaps.append(dict(label=name,sharedItems=len(shared),evidenceCount=sum(rows[i] for i in shared)))
+        covered=items & transcripts.keys()
+        result.append(dict(label=label,items=len(items),transcriptItems=len(covered),
+                   words=sum(transcripts[x] for x in covered) if covered else None,
+                   skills=sorted(overlaps,key=lambda x:(-x['sharedItems'],-x['evidenceCount'],x['label']))[:3]))
+    return result
+
+
 def require_home(p):
     ensure=p.parent.resolve(strict=True)
     if ensure.stat().st_mode & 0o077 or p.is_symlink() or any((r/'.git').exists() for r in [ensure,*ensure.parents]):
@@ -386,6 +503,8 @@ def main():
     p.add_argument('--db',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--names',type=Path)
+    p.add_argument('--detail',action='store_true')
+    p.add_argument('--topics',type=Path)
     p.add_argument('--join-refs',type=Path)
     args=p.parse_args()
     os.umask(0o077)
@@ -399,6 +518,11 @@ def main():
         stats,ids=sized(c)
         result=dict(schema='hapa.contribution-metrics/v1',asOf=brain.now_iso(),pin=pin,
                     conversations=stats,archive=archive(c,ids),learning=learning(c),skills=skill_graph(c,ids))
+        if args.detail:
+            result['cells']=chronology(ids)
+            result['patterns']=skill_detail(c,ids)
+        if args.topics:
+            result['topics']=topic_detail(c,json.loads(args.topics.read_bytes()))
         if args.names:
             records=json.loads(args.names.read_bytes())
             refs=appearances(c,ids,records)

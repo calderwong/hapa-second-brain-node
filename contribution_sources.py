@@ -64,7 +64,10 @@ def authored_text(text):
             return '\n'.join(x['answer'] for x in rows if isinstance(x.get('answer'), str))
         except (ValueError, AttributeError, TypeError):
             return ''
-    if text.lstrip().startswith(('# Files', '## Files', '# Context from my IDE', '# Context from my')):
+    if text.lstrip().startswith(('# Files', '## Files', '# Context from my IDE', '# Context from my',
+                              '# In app browser:', '# Browser comments:', '# Applications mentioned by ',
+                              '# Response annotations:', '## Referenced ChatGPT conversation',
+                              '## Prior conversation with Codex')):
         m = re.search(r'(?m)^#+ My request(?: for Codex)?:[ \t]*', text, re.I)
         if m:
             return text[m.end():].strip()

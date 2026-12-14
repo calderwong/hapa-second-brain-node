@@ -404,3 +404,157 @@ def current_sources(owner,args,end):
             if len(owner.seen)%100==0:
                 owner.finish_unit()
         owner.finish_unit()
+
+
+# Application placement outranks a generic 'user' message label. These are
+# reviewed contribution classifications, separate from the archived Turns.
+HERMES_STATUS=re.compile(
+    r'(?i)^\s*\[(?:your active task list was preserved across|important:\s*(?:background process|the user has)|'
+    r'async delegation batch|context compaction|system:|still in progress\b)')
+HERMES_CHECK=re.compile(
+    r'(?i)^\s*(?:work kanban task t_|smoke test the configured|reply (?:with )?exactly'
+    r'|use delegate_task exactly once|create one production-ready svg illustration for)')
+
+def hermes_placement(text,channel,counts,compressed_greeting=False,automated=None):
+    if automated in ('model_switch','async_delegation_complete') or HERMES_STATUS.search(text):
+        return 'runtimeNotice'
+    if channel=='cli':
+        if compressed_greeting:
+            return 'repeatedSessionSetup'
+        if HERMES_CHECK.search(text):
+            return 'toolRequest'
+        if counts<2:
+            return 'unresolvedCLI'
+    return 'person'
+
+
+def hermes_sides(config,targets):
+    for p in brain.hermes_state_db_paths():
+        if not p.resolve().is_relative_to(Path(config['hermes_state']).resolve()):
+            raise ValueError('unregistered_hermes')
+        profile,_=brain.hermes_profile_from_state_db(p)
+        prefix=profile+':'
+        with read_db(p) as db:
+            parents={r[0]:r[1] for r in db.execute("""select s.id,s.parent_session_id from sessions s
+                         join sessions p on s.parent_session_id=p.id where s.source='cli' and
+                         p.source='cli' and p.end_reason='compression'""")}
+            columns={r[1] for r in db.execute("pragma table_info(messages)")}
+            q='''select m.id,m.session_id,m.content,s.source,m.timestamp,'''+(
+                'm.display_kind' if 'display_kind' in columns else 'null')+'''
+                 from messages m join sessions s on m.session_id=s.id
+                 where m.role='user' order by m.timestamp,m.id'''
+            batches=collections.defaultdict(list)
+            for mid,session,text,channel,ts,automatic in db.execute(q):
+                native=prefix+session+':'+str(mid)
+                if native not in targets:
+                    continue
+                seen=set()
+                root=session
+                while root in parents:
+                    if root in seen:
+                        raise ValueError('cyclic_session')
+                    seen.add(root)
+                    root=parents[root]
+                batches[root].append((native,session,text,channel,automatic))
+        for root,rows in batches.items():
+            count=sum(1 for k,_,t,_,_ in rows if targets[k]['disposition'] in ('input','answer') and not HERMES_STATUS.search(t))
+            greetings={sid for _,sid,t,_,_ in rows if t.strip().casefold()=='hello'}
+            for key,sid,t,channel,automatic in rows:
+                recurrent=sid!=root and t.strip().casefold()=='hello' and root in greetings and len(greetings)>=4
+                yield key,t,prefix+root,hermes_placement(t,channel,count,recurrent,automatic)
+
+
+def bionic_sides(config,targets):
+    root=Path(config['bionic_store'])
+    files=list(root.glob('projects/*/.internal/ng-sessions.sqlite'))+list(root.glob('.internal/ng-sessions.sqlite'))
+    for f in sorted(files):
+        if not f.resolve().is_relative_to(root.resolve()):
+            raise ValueError('bionic_alias')
+        with read_db(f) as db:
+            items={k:(prior,role,raw,skip,source) for k,prior,role,raw,skip,source in db.execute("""
+                  select id,previous_id,json_extract(entry_json,'$.message.role'),
+                    json_type(entry_json,'$.rawMessage'),json_extract(entry_json,'$.message.noAssistantResponse'),
+                    json_type(entry_json,'$.source') from chat_entries""")}
+            text=collections.defaultdict(list)
+            for k,v in db.execute("""select c.id,part.atom from chat_entries c,
+                           json_each(c.entry_json,'$.message.parts') p,json_each(p.value) part
+                         where json_extract(c.entry_json,'$.message.role') in ('user','assistant')
+                          and json_extract(p.value,'$.type')='text' and part.key='text'
+                          and part.type='text' order by c.id,p.key"""):
+                text[k].append(v)
+            roots=list(db.execute("""select session_id,committed_head_entry_id from sessions
+                  where parent_session_id is null and coalesce(is_transient,0)=0
+                  and coalesce(is_temporary,0)=0 and companion_session_as is null"""))
+        active={}
+        for session,key in roots:
+            chain=[]
+            found=set()
+            while key and key in items and key not in found:
+                found.add(key)
+                chain.append(key)
+                key=items[key][0]
+            if key:
+                raise ValueError('broken_primary_path')
+            current=None
+            for k in reversed(chain):
+                _,role,raw,skip,source=items[k]
+                if role=='user':
+                    current=k if k in targets and raw and not skip and not source else None
+                    if current:
+                        if current in active:
+                            raise ValueError('ambiguous_primary_path')
+                        active[k]=(session,[])
+                elif current and role=='assistant':
+                    body='\n'.join(text[k])
+                    if body.strip():
+                        active[current][1].append(brain.scrub_sensitive_text(body))
+        for k in items.keys() & targets.keys():
+            reason='helperSession'
+            sid=targets[k]['thread_ref']
+            if k in active:
+                sid,answers=active[k]
+                reason='person' if digest(normalized('\n'.join(answers)))==targets[k]['response_digest'] else 'branchMismatch'
+            yield k,'\n'.join(text[k]),sid,reason
+
+
+def review_sides(owner,config):
+    c=owner.c
+    changes=[]
+    has_table=c.execute("select 1 from sqlite_master where name='contribution_source_roles'").fetchone()
+    for platform,adapter in [('hermes',hermes_sides),('bionic',bionic_sides)]:
+        available=list(c.execute("""SELECT * FROM contribution_occurrences WHERE platform=?
+                AND disposition IN ('answer','input','unanswered')""",(platform,)))
+        targets={x['input_ref']:x for x in available}
+        if len(targets)!=len(available):
+            raise ValueError('ambiguous_source_reference')
+        seen=set()
+        for k,body,root,kind in adapter(config,targets):
+            t=targets[k]
+            if k in seen or digest(normalized(brain.scrub_sensitive_text(body)))!=t['prompt_digest']:
+                raise ValueError('source_review_mismatch')
+            seen.add(k)
+            record=(t['event_key'],t['prompt_digest'],t['response_digest'],'primary-session-v1',kind,root)
+            old=c.execute("""select event_key,prompt_digest,response_digest,rubric,classification,primary_thread
+                from contribution_source_roles where event_key=? and prompt_digest=? and response_digest=?
+                and rubric=?""",record[:4]).fetchone() if has_table else None
+            if old and tuple(old)!=record:
+                raise ValueError('actor_revision_required')
+            if not old:
+                changes.append(record)
+            owner.counts[platform][('paired_' if t['disposition'] in ('input','answer') else 'pending_')+kind]+=1
+        if seen!=targets.keys():
+            raise ValueError('native_role_missing')
+    if owner.apply:
+        with c:
+            c.execute('BEGIN IMMEDIATE')
+            c.execute("""CREATE TABLE IF NOT EXISTS contribution_source_roles(
+               event_key TEXT NOT NULL REFERENCES contribution_occurrences(event_key),
+               prompt_digest TEXT NOT NULL, response_digest TEXT NOT NULL, rubric TEXT NOT NULL,
+               classification TEXT NOT NULL, primary_thread TEXT NOT NULL, reviewed_utc TEXT NOT NULL,
+               PRIMARY KEY(event_key,prompt_digest,response_digest,rubric))""")
+            for r in changes:
+                check=c.execute("""select prompt_digest,response_digest from contribution_occurrences
+                             where event_key=?""",(r[0],)).fetchone()
+                if not check or tuple(check)!=r[1:3]:
+                    raise ValueError('source_changed_during_review')
+                c.execute("insert into contribution_source_roles values(?,?,?,?,?,?,?)",(*r,brain.now_iso()))

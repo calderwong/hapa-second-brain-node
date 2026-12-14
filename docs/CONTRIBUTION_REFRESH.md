@@ -40,16 +40,27 @@ Read both previews. Resolve unexpected lineage changes, stale or missing inputs,
 ```sh
 python3 -B contribution_derive.py --db "$DB" --rollback "$POINT" --report "$WORK/derived.json"
 python3 -B contribution_derive.py --db "$DB" --rollback "$POINT" --report "$WORK/derived.json" --apply
+python3 -B contribution_refresh.py --source roles --library "$LIBRARY" --db "$DB" --rollback "$POINT" --report "$WORK/roles.json"
+# Check the role breakdown. Apply the same reviewed run to make the classifications available.
+python3 -B contribution_refresh.py --source roles --library "$LIBRARY" --db "$DB" --rollback "$POINT" --report "$WORK/roles.json" --apply
 python3 -B contribution_metrics.py --db "$DB" --output "$WORK/measures.json"
 ```
 
+The role step is an append-only native placement review. Its version and both message digests must match. It counts an explicit primary-session Bionic input only if the main reply also matches. Companion, transient and helper activity remains in the owner archive. For Hermes the reader joins compression sessions. System progress, delegation notices, helper tasks, repeated setup greetings across a compression chain and unresolved single CLI jobs stay separate. A USER role may include selected or suggested questions and supplied text. The unit is a recorded exchange on the person's side, not a biometric identity or authorship test.
+
+Notebook history, exported Windsurf chats and the Grok browser export have notebook, session or capture times. Keep these exchanges in the undated group. The original chronological projections are unchanged. For metrics with the role filter use the contribution reader.
+
+The older Codex term counter included browser titles and referenced conversations before the user request on some clients. To correct an earlier edition, use the Codex command with `--source codex-words` and the original receipts. Preview before applying. It verifies the native message hash, reopens only the source prefixes needed to resolve shortened messages, and appends the prior measurement to the owner history before replacing the word count. It keeps the original message, reply and card. Never rewrite a prior source receipt to match a newer reader.
+
 The search unit ingests added or changed card markdown and indexes turns. It retains existing card records whose prior source path is absent. A change that would leave stale chunks stops for owner review. The skills unit refreshes knowledge and skill evidence, turn examples and topics. Routing connects the ecosystem, node skills and agents, then rebuilds the examples and topics with these associations. Registered projections survive by exact ID and document. A preferred Wiki item may differ from the original desktop discovery only when the registration carries both exact bindings.
 
-Lineage uses all owner turns in local lightweight mode with a bounded wisdom selection. A broader existing lineage requires scoped preservation. The timeline and its activity measures refresh separately. Contract publication, cross-node writes and external retrieval stay off. Generated article sidecars are isolated in the run directory. Database articles and indexes are promoted inside the transaction.
+Lineage uses all owner turns in local lightweight mode with a bounded wisdom selection. A broader existing lineage requires scoped preservation. The optional external progress mirror is disabled with an explicit local-only status. The owner keeps its SQLite heartbeat. The timeline and its activity measures refresh separately. The code counter accepts a desktop project alias only if its target and the file digest match the latest registered manifest. Contract publication, cross-node writes and external retrieval stay off. Generated article sidecars are isolated in the run directory. Database articles and indexes are promoted inside the transaction.
 
 The owner stores a stage receipt in the same transaction as the refreshed tables. A failed stage rolls back. Resume on the same unchanged inputs with the same command. If any source changes, make a fresh run directory and rollback point. Never replay old receipts against a moved source. Compare final indexed, paired and distinct-card counts. Check coverage and the owner reader, including searches after the refresh.
 
 For a project crosswalk pass `--names` with a private JSON list of objects containing a stable `key` and an array of unambiguous `phrases`. Longer phrases win. Ambiguity between two records stops the join. Personal mentions, reply-only associations and title-only associations are disjoint within each project. Across projects they overlap. The optional `--join-refs` output has original owner links. Store it privately. Review the match list and expose only the separately authorized counts and public source links.
+
+Add `--detail` for month-by-platform counts and one row per skill cluster, including its distinct personal exchange and thread counts. `--topics` takes a JSON list of lower-case, reviewed topic labels. It counts each watched, read or listened item once within a topic. Only actual transcript words contribute to topic word totals. The skills listed beside a topic share items with it. Save these optional outputs privately and review the taxonomy before using aggregate values in a shared edition.
 
 ## Test locally
 

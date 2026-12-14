@@ -8,6 +8,16 @@ from contribution_report import visible, chain, inherited_pair, digest
 from contribution_refresh import brain, Owner, Message, Pair
 
 class SourceTests(unittest.TestCase):
+    def test_harness_roles(self):
+        from contribution_report import hermes_placement
+        self.assertEqual(hermes_placement('[CONTEXT COMPACTION — reference]', 'desktop', 2),'runtimeNotice')
+        self.assertEqual(hermes_placement('Check my plan','desktop',1),'person')
+        self.assertEqual(hermes_placement('Review this', 'cli',1),'unresolvedCLI')
+        self.assertEqual(hermes_placement('hello', 'cli',7,True),'repeatedSessionSetup')
+        self.assertEqual(hermes_placement('hello', 'cli',7),'person')
+        self.assertEqual(hermes_placement('work kanban task t_fake', 'cli',4),'toolRequest')
+        self.assertEqual(hermes_placement('Model switch', 'desktop',4,automated='model_switch'),'runtimeNotice')
+
     def test_pending_response(self):
         c=sqlite3.connect(':memory:')
         self.addCleanup(c.close)

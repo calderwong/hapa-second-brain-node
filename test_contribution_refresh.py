@@ -50,6 +50,34 @@ class Reader(unittest.TestCase):
                 list(source_events(f,None,len(raw),0,Counter()))
 
 class Ingest(unittest.TestCase):
+    def test_count_the_request_once(self):
+        import sqlite3
+        from unittest.mock import patch
+        from contribution_refresh import Owner, Message, Pair, brain, remeasure
+        text='# In app browser:\nCurrent page name\n## My request for Codex:\nPlease check this.'
+        self.assertEqual(authored_text(text),'Please check this.')
+        self.assertEqual(authored_text('## Referenced ChatGPT conversation\nEarlier text\n# My request:\nNext pass'),'Next pass')
+        self.assertEqual(authored_text('My own heading\n# My request:\nNext'),'My own heading\n# My request:\nNext')
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.row_factory=sqlite3.Row
+        brain.ensure_schema(c)
+        owner=Owner(c,True)
+        ask=Message('i','2026-12-01T10:00:00+00:00',text,'L1')
+        reply=Message('o','2026-12-01T10:02:00+00:00','All done','L2')
+        owner.accept('codex','m',Path('fixture.jsonl'),'a'*64,'codex_archive',Pair(ask,[reply],'input',True))
+        owner.finish_unit()
+        c.execute('update contribution_occurrences set prompt_words=23')
+        c.commit()
+        with tempfile.TemporaryDirectory() as d, patch('contribution_refresh.registered_files',return_value=[]):
+            f=Path(d)
+            (f/'scope.json').write_text('{"rows":[]}')
+            for _ in range(2):
+                remeasure(owner,argparse.Namespace(receipts=f,codex_home=f),time.monotonic()+600)
+        self.assertEqual(c.execute('select prompt_words from contribution_occurrences').fetchone()[0],3)
+        self.assertEqual(c.execute('select count(*) from contribution_occurrence_history').fetchone()[0],1)
+        self.assertEqual(c.execute('select count(*) from hapa_turn_cards').fetchone()[0],1)
+
     def test_preimage_frozen(self):
         import sqlite3
         import shutil

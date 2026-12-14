@@ -220,14 +220,40 @@ def local_outputs(folder):
     # activation. Owner wiki tables are rebuilt in the same transaction.
     def refuse(*a,**kw):
         raise RuntimeError('unexpected_secondary_refresh')
+    def local_progress(key,payload,ttl_seconds=None,mode=None):
+        # The owner's heartbeat persists in SQLite before its optional Redis mirror.
+        rid=payload.get('run_id')
+        if not rid or key!=brain.lineage_redis_key("progress",rid) or mode is not None:
+            refuse()
+        return {'ok':False,'stored':False,'error':'local_only_no_external_heartbeat'}
     with contextlib.ExitStack() as stack:
         for key,value in [('WIKI_DIR',folder),('TURN_SKILL_EXAMPLE_FLOW_DOC',folder/'skill-flow.md'),
             ('export_hapa_avatar_agent_contract',lambda con: {'paths':[]}),
             ('refresh_turn_result_lineage_staged',refuse),('overwind_cli_json',refuse),
-            ('overwind_http_post_json',refuse),('redis_cli_json',refuse)]:
+            ('overwind_http_post_json',refuse),('redis_set_json',local_progress),('redis_cli_json',refuse)]:
             if hasattr(brain,key):
                 stack.enter_context(patch.object(brain,key,value))
         yield
+
+
+def code_directory(c,root,desktop,work):
+    """Resolve a Desktop alias only at its exact registered manifest and digest."""
+    ensure(root.is_relative_to(desktop) and root!=desktop,'unregistered_code_root')
+    target=root.resolve(strict=True)
+    if target==root:
+        return root
+    ensure(root.parent==desktop and root.is_symlink() and target.is_relative_to(work)
+           and len(target.relative_to(work).parts)>1,'unregistered_code_alias')
+    rec=c.execute("""SELECT record_json FROM node_registration_revisions WHERE declared_node_id=?
+                    ORDER BY revision DESC LIMIT 1""",(root.name,)).fetchone()
+    ensure(rec is not None,'unregistered_code_alias')
+    reg=json.loads(rec[0])
+    src=reg['source']
+    f=target/'hapa-node.json'
+    ensure(reg['nodeId']==root.name==src['manifest']['id'] and src['manifestPath']==str(f) and
+           f.resolve(strict=True)==f and f.stat().st_size<=128*1024 and
+           file_sha(f)==src['manifestSha256'],'unverified_code_manifest')
+    return target
 
 
 def derive(c, which, log):
@@ -277,9 +303,19 @@ def derive(c, which, log):
         # below a verified direct owner project, not arbitrary symlink targets.
         allow=Path.home()/'Desktop'
         original=brain.line_count_for_file
+        directory=brain.node_code_line_count
+        roots={}
+        def scoped_count(path):
+            root=Path(path) if path else None
+            if root in roots:
+                ensure(root.resolve()==roots[root],'moved_code_root')
+                return directory(roots[root])
+            ensure(not root or not root.is_dir(),'unknown_code_root')
+            return directory(path)
         def eligible(p):
             f=Path(p)
-            if f.resolve()!=f or not f.is_relative_to(allow) or f.stat().st_size>800000:
+            if (f.resolve()!=f or f.stat().st_size>800000 or
+                    (not f.is_relative_to(allow) and not any(f.is_relative_to(t) for t in aliases))):
                 return 0
             return original(f)
         for row in c.execute("""SELECT n.*,i.metadata_json AS item_metadata_json FROM hapa_nodes n
@@ -287,9 +323,9 @@ def derive(c, which, log):
             path=brain.resolved_node_code_path(dict(row))
             if path and Path(path).is_dir():
                 root=Path(path)
-                ensure(root==root.resolve() and root.is_relative_to(allow) and root!=allow,
-                       'unregistered_code_root')
-        with patch.object(brain,'line_count_for_file',eligible):
+                roots[root]=code_directory(c,root,allow,Path.home()/'Documents'/'Codex')
+        aliases={v for k,v in roots.items() if k!=v}
+        with patch.object(brain,'line_count_for_file',eligible),patch.object(brain,'node_code_line_count',scoped_count):
             log('activity',brain.refresh_timeline_activity_metrics,c,ensure_events=False)
         for key in ('content_words','input_words','output_words'):
             ensure(c.execute('select sum('+key+') from timeline_activity_metrics').fetchone()[0]>0,

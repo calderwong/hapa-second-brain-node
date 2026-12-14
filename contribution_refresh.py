@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import re
 import sys
 import time
 
@@ -334,6 +335,77 @@ def codex(owner, arg, end):
             print(json.dumps(dict(completedSessions=n,projects='codex')),flush=True)
 
 
+def remeasure(owner,arg,end):
+    """Correct older prompt-length projections, never the imported text or its identity."""
+    c=owner.c
+    archive=arg.receipts.resolve(strict=True)
+    frozen=read(archive/'scope.json')
+    roots={k:(o,p) for k,o,p in registered_files(arg.codex_home)}
+    source={r['key']:r for r in frozen['rows']}
+    metric=owner.counts['codex']
+    redo=defaultdict(dict)
+    changed=[]
+    def review(row,body):
+        if digest(normalized(body))!=row['prompt_digest']:
+            raise ValueError('unverified_prompt')
+        metric['reviewed']+=1
+        n=count_words(authored_text(body))
+        previous=row['prompt_words']
+        if n==previous:
+            return
+        if n>previous or not re.search(r'(?im)^#+ My request(?: for Codex)?:',body):
+            raise ValueError('unrelated_word_change')
+        metric[row['disposition']+'Changed']+=1
+        metric[row['disposition']+'PrefixWords']+=previous-n
+        if not n:
+            metric['nowEmpty']+=1
+        changed.append((n,row))
+    for r in c.execute("""select o.*,m.content_text from contribution_occurrences o
+               left join ai_chat_messages m on o.message_id=m.message_id
+               where o.platform='codex' and o.disposition in ('input','answer','unanswered')"""):
+        row=dict(r)
+        body=row.pop('content_text') or ''
+        if digest(normalized(body))==row['prompt_digest']:
+            review(row,body)
+        else:
+            redo[row['thread_ref']][row['input_ref']]=row
+    # Earlier ingestors clipped or cleaned some long bodies. Resolve only those
+    # from their registered, frozen prefix, and verify the message itself again.
+    for tid,todo in redo.items():
+        if time.monotonic()+300>end:
+            raise TimeoutError('insufficient_lease')
+        item=source[tid]
+        expected=read(archive/(digest(tid)+'.json'))
+        path=Path(item['file'])
+        if expected['item']!=item or roots.get(tid)!=(item['origin'],path):
+            raise ValueError('new_or_changed_locator')
+        counts=Counter()
+        pairs=codex_pairs(source_events(path,arg.decoder,item['size'],time.monotonic()+275,counts),
+                          item['origin'],counts)
+        if counts['digest']!=expected['counts']['digest']:
+            raise ValueError('source_prefix_changed')
+        for pair in pairs:
+            row=todo.pop(str(pair.user.line),None)
+            if row:
+                review(row,brain.scrub_sensitive_text(pair.user.body))
+        if todo:
+            raise ValueError('prompt_identity_gap')
+        metric['reopenedArchives']+=1
+    if not owner.apply or not changed:
+        return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        for n,row in changed:
+            prior=json.dumps(row,sort_keys=True)
+            key=row['event_key']
+            if dict(c.execute("select * from contribution_occurrences where event_key=?",(key,)).fetchone())!=row:
+                raise ValueError('changed_during_recount')
+            c.execute("INSERT INTO contribution_occurrence_history VALUES(?,?,?,?)",
+                      (key,digest(prior),brain.now_iso(),prior))
+            c.execute("UPDATE contribution_occurrences SET prompt_words=?,utc=? WHERE event_key=?",
+                      (n,brain.now_iso(),key))
+
+
 def certify_preimage(db, rollback):
     """Certify a separately provisioned, frozen preimage, never copy a live WAL base."""
     home=rollback.resolve(strict=True)
@@ -402,7 +474,7 @@ def verified_connection(arg, factory=sqlite3.Connection):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--db',type=Path,required=True)
-    p.add_argument('--source',choices=['codex','library','certify-preimage'],required=True)
+    p.add_argument('--source',choices=['codex','codex-words','roles','library','certify-preimage'],required=True)
     p.add_argument('--receipts',type=Path)
     p.add_argument('--codex-home',type=Path)
     p.add_argument('--decoder',type=Path)
@@ -431,6 +503,11 @@ def main():
         owner=Owner(c,a.apply)
         if a.source=='codex':
             codex(owner,a,started+a.seconds)
+        elif a.source=='codex-words':
+            remeasure(owner,a,started+a.seconds)
+        elif a.source=='roles':
+            from contribution_report import review_sides
+            review_sides(owner,read(a.library))
         else:
             from contribution_report import current_sources
             current_sources(owner,a,started+a.seconds)

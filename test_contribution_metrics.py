@@ -30,6 +30,51 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(x['byMonth'],{'undated':1})
         self.assertEqual(x['counts']['linked'],2)
 
+    def test_private_detail(self):
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.executescript("""
+          create table turn_skill_examples(turn_skill_id,turn_id,card_id);
+          create table turn_skill_clusters(turn_skill_id,label,skill_family,ask_action,
+                            turn_count,card_count,example_count,repeated_ask_count);
+          create table ai_chat_turns(turn_id,turn_started_at,platform);
+          insert into ai_chat_turns values('t',null,'lab'),('u','2023-12-31T20:30:00-05:00','lab');
+          insert into turn_skill_examples values ('a','t','first'),('a','u','second'),('b','u','second');
+          insert into turn_skill_clusters values ('a','Review','x_y','check',2,2,2,2),
+                                             ('b','Build','x_y','make',1,1,1,1);
+        """)
+        a={'t':dict(platform='lab',thread='one',when=None,sent=3,returned=4)}
+        self.assertEqual(m.chronology(a),[dict(month='undated',platform='lab',sentWords=3,replyWords=4,exchanges=1)])
+        detail=m.skill_detail(c,a)
+        self.assertEqual((detail['a']['lastUpdated'],detail['a']['lastPersonal']),('2024-01-01',None))
+        self.assertEqual((detail['a']['personal'],detail['b']['personal']),(1,0))
+        c.execute("update turn_skill_clusters set card_count=0 where turn_skill_id='b'")
+        with self.assertRaises(ValueError):
+            m.skill_detail(c,a)
+
+    def test_topic_subset(self):
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.executescript("""
+          create table topics(topic_id,label);
+          create table item_topics(topic_id,item_id);
+          create table exposures(item_id,action);
+          create table content_texts(item_id,text,text_type,source_system);
+          create table skill_evidence(item_id,skill_id,source_system);
+          create table skill_inventory(skill_id,label);
+          insert into topics values('t','Games');
+          insert into item_topics values('t','a'),('t','b'),('t','a');
+          insert into exposures values ('a','watched'),('a','watched'),('b','saved');
+          insert into content_texts values('a','one two three','transcript','youtube_transcriptapi');
+          insert into skill_inventory values('s','Design');
+          insert into skill_evidence values ('a','s','youtube'),('b','s','youtube');
+        """)
+        x=m.topic_detail(c,['games'])[0]
+        self.assertEqual((x['words'],x['items'],x['transcriptItems']),(3,1,1))
+        self.assertEqual(x['skills'][0]['sharedItems'],1)
+        with self.assertRaises(ValueError):
+            m.topic_detail(c,['unseen'])
+
     def test_tools_unanswered_and_archive(self):
         c=sqlite3.connect(':memory:')
         self.addCleanup(c.close)

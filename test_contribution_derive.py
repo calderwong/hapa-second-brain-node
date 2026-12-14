@@ -38,10 +38,42 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.verify_projection(record,dict(old,item_id='unproven'),new)
 
+    def test_exact_registered_alias(self):
+        import json
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.execute("create table node_registration_revisions(declared_node_id,revision,record_json)")
+        with TemporaryDirectory() as temp:
+            base=Path(temp).resolve()
+            d=base/'Desktop'
+            work=base/'Work'
+            code=work/'day'/'src'
+            d.mkdir()
+            code.mkdir(parents=True)
+            alias=d/'studio'
+            alias.symlink_to(code)
+            f=code/'hapa-node.json'
+            f.write_text('{"id":"studio"}')
+            record={'nodeId':'studio','source':dict(manifestPath=str(f),manifest=json.loads(f.read_bytes()),
+                                                    manifestSha256=r.file_sha(f))}
+            with self.assertRaises(ValueError):
+                r.code_directory(c,alias,d,work)
+            c.execute("insert into node_registration_revisions values(?,?,?)",('studio',1,json.dumps(record)))
+            self.assertEqual(r.code_directory(c,alias,d,work),code)
+            f.write_text('{"id":"different"}')
+            with self.assertRaises(ValueError):
+                r.code_directory(c,alias,d,work)
+
     def test_delivery_excluded(self):
         original=r.brain.WIKI_DIR
         with TemporaryDirectory() as tmp, r.local_outputs(Path(tmp)):
             self.assertEqual(r.brain.WIKI_DIR,Path(tmp))
+            progress=r.brain.lineage_redis_key('progress','synthetic')
+            self.assertFalse(r.brain.redis_set_json(progress,{'run_id':'synthetic'})['stored'])
+            with self.assertRaises(RuntimeError):
+                r.brain.redis_set_json('other',{'run_id':'synthetic'})
+            with self.assertRaises(RuntimeError):
+                r.brain.redis_cli_json(['unsupported'])
             if hasattr(r.brain,'export_hapa_avatar_agent_contract'):
                 self.assertEqual(r.brain.export_hapa_avatar_agent_contract(None),{'paths':[]})
         self.assertEqual(r.brain.WIKI_DIR,original)
