@@ -3,10 +3,29 @@
 Time and model observations can be corrected. The suffix never includes them.
 Each published private index keeps the previous handle as a resolvable alias.
 """
-from collections import defaultdict
+from collections import defaultdict, Counter
 from datetime import datetime, timezone
 import re
 from skill_sources import key
+
+# These describe the product actor recorded by the owner, never an adopted persona.
+CLIENT_ACTORS = {
+    'codex':('CDX','OpenAI Codex'),'chatgpt':('GPT','OpenAI ChatGPT'),
+    'windsurf':('CAS','Windsurf Cascade'),'notebooklm':('NLM','Google NotebookLM'),
+    'pi':('PI','Pi'),'bionic':('BIO','Bionic'),'hermes':('HER','Hermes Agents'),
+    'grok':('GRK','xAI Grok')
+}
+MODELS = {
+    'bidi':'BIDI','research':'RSCH','text-davinci-002-render-sha':'D2R',
+    'text-davinci-002-render-sha-mobile':'D2RM','o3-pro':'O3P','o4-mini-high':'O4MH',
+    'qwen38-flash-next':'Q38F','qwen38-flash-next:coding':'Q38FC',
+    'qwen38-flash-next:fast':'Q38FF','qwen3.8-flash-next-ud-q4_k_xl':'Q38Q4',
+    'grok-build':'GRB','grok-4.6':'GR46','gpt-reserve':'GRES',
+    'anthropic/claude-fable-5':'CF5','mtplx-qwen36-27b-optimized-speed':'Q3627',
+    'gpt-6-astra-wm':'G6W','gpt-5.6-sol-wm':'G56W','gpt-5-t-mini':'G5TM',
+    'gpt-5-6-auto-thinking':'G56AT',
+}
+
 
 HARNESSES = {
     'codex':'CX','chatgpt':'CG','windsurf':'WS','notebooklm':'NL',
@@ -22,9 +41,9 @@ ID = re.compile(r'^(?:[0-9]{8}T[0-9]{6}\.[0-9]{6}Z|UNDATED)-[A-Z0-9]{1,7}-'
                 r'[A-Z0-9]{1,12}-[A-Z0-9]{2}-([0-9a-f]{24})$')
 
 
-def instant(v):
-    stamp = v.input_stamp
-    if not stamp or v.time_basis == 'undated':
+def instant(v, *, native=True):
+    stamp = (v.clock if native else None) or v.input_stamp
+    if not stamp or (v.clock_basis if native and v.clock_basis else v.time_basis) == 'undated':
         return None
     try:
         d = datetime.fromisoformat(stamp.replace('Z','+00:00'))
@@ -34,15 +53,19 @@ def instant(v):
 
 
 def model_code(name):
+    name=(name or '').strip().casefold().removeprefix('openai/')
+    if name in MODELS:
+        return MODELS[name]
     if name in UNKNOWN:
         return 'UNK'
     if ' / ' in name or ' + ' in name:
-        return 'MIX'
+        # The imported thread lists possible models. No proof of a hand-off.
+        return 'SET'
     match = re.fullmatch(r'gpt[- ]?([0-9]+)(?:[.-]([0-9]))?(o)?(?:-(.+))?', name)
     if match:
         suffix = match[4] or ''
         variant = {'mini':'M','nano':'N','thinking':'T','pro':'P','codex':'C','codex-spark':'CS',
-                   'instant':'I','chat-latest':'L','high':'H','low':'L'}.get(suffix,'')
+                   'instant':'I','chat-latest':'L','high':'H','low':'LO'}.get(suffix,'')
         if suffix and suffix not in AGENTS and not variant:
             variant = 'X'+key(name)[:3].upper()
         return 'G'+match[1]+(match[2] or '')+('O' if match[3] else '')+variant
@@ -69,17 +92,19 @@ def parts(v):
     # the identity of an individual session, account or adopted persona.
     if v.agent:
         a = v.agent.casefold()
-        return AGENTS.get(a, 'Z'+key(a)[:5].upper()), model, 'explicit-agent'
-    families = [AGENTS.get(m.split('-')[-1]) for m in distinct]
+        return AGENTS.get(a, 'Z'+key(a)[:5].upper()), model, v.agent_basis or 'explicit-agent'
+    families = [AGENTS.get(m.removesuffix('-wm').split('-')[-1]) for m in distinct]
     if len(set(families)) > 1:
         return 'MIX', model, 'mixed-families'
     if families and families[0] and model != 'PART':
         return families[0], model, 'recorded-model-family'
+    if v.platform in CLIENT_ACTORS and v.actor_label == CLIENT_ACTORS[v.platform][1]:
+        return CLIENT_ACTORS[v.platform][0], model, 'recorded-product'
     return 'UNK', model, 'unrecorded-agent'
 
 
-def public_time(v):
-    when = instant(v)
+def public_time(v, *, native=True):
+    when = instant(v, native=native)
     return when.strftime('%Y%m%dT%H%M%S.%fZ') if when else 'UNDATED'
 
 
@@ -107,7 +132,7 @@ def position(v):
     recorded = v.prompt_order
     if v.platform == 'codex' and (v.input_id or '').isdigit():
         recorded = int(v.input_id)
-    return public_time(v), recorded if recorded is not None else v.order, v.ref
+    return public_time(v, native=False), recorded if recorded is not None else v.order, v.ref
 
 
 def ordered(items):
@@ -120,10 +145,82 @@ def ordered(items):
 def locator(v):
     """Private rehydration, distinct from the supports for semantic inference."""
     return dict(id=handle(v), occurrence=v.ref, revision=v.revision, harness=v.platform,
-                agentBasis=parts(v)[2], timeBasis=v.time_basis if instant(v) else 'undated',
+                agentBasis=parts(v)[2], timeBasis=(v.clock_basis or v.time_basis) if instant(v) else 'undated',
+                agentCode=parts(v)[0], modelCode=parts(v)[1], harnessCode=HARNESSES[v.platform],
+                actor=v.actor_label, originalStamp=v.input_stamp, inputKind=v.input_kind,
                 at=instant(v).isoformat() if instant(v) else None,
                 nativeThread=v.native_thread, nativeInput=v.input_id, inputDigest=v.digest,
                 inputMessage=v.message, ownerTurn=v.owner_turn, sourceVersion=v.native_source,
                 sourceOrder=v.prompt_order, paired=v.paired, complete=v.complete,
                 replyDigest=v.reply_digest, replyMessages=list(v.base_refs),
-                nativeReplies=list(v.reply_refs), models=list(v.models))
+                nativeReplies=list(v.reply_refs), models=list(v.models), replyParts=list(v.reply_parts),
+                rawKey=v.raw_key, nativeOrder=v.source_order, alignment=v.alignment,
+                ownerReplyState=v.owner_reply_state, bodyKey=v.body_hash, parent=v.branch_parent,
+                interval=v.interval, label=v.context_class, currentSource=v.edition_source)
+
+
+def by_source(items):
+    """Conversation order does not pretend undated sources happened after dated ones."""
+    groups=defaultdict(list)
+    for v in items.values():
+        groups[v.conversation].append(v)
+    for thread, group in sorted(groups.items()):
+        local_order = all(v.source_order is not None for v in group) and (
+            len({v.source_order for v in group})==len(group))
+        # For mixed channels, base message indexes are only local to their SQL
+        # thread. Use them for order only when the source itself supplies them.
+        only_sequence = local_order and all(v.platform in ('grok','windsurf','notebooklm','codex','bionic')
+                                           for v in group)
+        if only_sequence:
+            ordered_rows = sorted(group, key=lambda x:x.source_order)
+        else:
+            ordered_rows = sorted(group, key=lambda x:(public_time(x),position(x)))
+        yield thread, ordered_rows
+
+
+def alias_table(locators, previous=()):
+    """Preserve old full IDs, never infer identity from a timestamp or a prefix."""
+    old={}
+    current={}
+    suffixes={}
+    for loc in locators:
+        ref=loc['occurrence']
+        label=loc['id']
+        if not ID.fullmatch(label) or ID.fullmatch(label)[1] != ref[:24]:
+            raise ValueError('invalid_identifier')
+        if ref in current or ref[:24] in suffixes:
+            raise ValueError('turn_id_collision')
+        suffixes[ref[:24]]=ref
+        current[ref]=(label,loc['inputDigest'])
+    for prior in previous:
+        ref=prior['occurrence']
+        if ref not in current:
+            continue
+        label, digest=current[ref]
+        if digest!=prior['inputDigest']:
+            # A text revision requires a new review, never silent redirection.
+            raise ValueError('changed_input_revision')
+        for alias in [prior['id'], *prior.get('aliases',[])]:
+            match=ID.fullmatch(alias)
+            if not match or match[1]!=ref[:24]:
+                raise ValueError('prior_alias_not_bound')
+            if alias!=label:
+                old.setdefault(ref,set()).add(alias)
+    return {ref:sorted(v) for ref,v in old.items()}
+
+
+def legend(locators):
+    agents={v:k.title() for k,v in AGENTS.items()}
+    agents.update(dict(CLIENT_ACTORS.values()))
+    agents.update(UNK='Agent not recorded', NA='No linked reply text',
+                  MIX='Several families or an ambiguous agent')
+    models=defaultdict(set)
+    for x in locators:
+        for m in x['models']:
+            if m and str(m).strip().casefold() not in UNKNOWN:
+                models[x['modelCode']].add(m)
+    definitions={k:' or '.join(sorted(v)) for k,v in models.items()}
+    definitions.update(NA='No linked reply text', UNK='Model not recorded',
+                       MIX='Several recorded models', PART='Some message models missing',
+                       SET='Model list at conversation level only')
+    return {'harness':{v:k for k,v in HARNESSES.items()}, 'agent':agents, 'model':definitions}

@@ -34,8 +34,8 @@ def configuration(path):
         raise ValueError('expected_private_configuration')
     raw = json.loads(path.read_bytes())
     known = {'database','harness','home','decoder','library','inbox','registry','ledger',
-             'receipts','scope','projects','target','corrections'}
-    if raw.keys() - known or (known-{'inbox','corrections'}) - raw.keys():
+             'receipts','scope','projects','target','corrections','supplements'}
+    if raw.keys() - known or (known-{'inbox','corrections','supplements'}) - raw.keys():
         raise ValueError('skill_config_fields')
     if any(not isinstance(p,str) or not Path(p).is_absolute() for p in raw.values()):
         raise ValueError('absolute_owner_paths_required')
@@ -45,7 +45,7 @@ def configuration(path):
     return cfg
 
 
-def load(cfg, *, summaries=True):
+def load(cfg, *, summaries=True, aligned=False):
     """One shot. All private text lives only in process and the original sources."""
     started = time.monotonic()
     registry = cfg['registry']
@@ -60,11 +60,23 @@ def load(cfg, *, summaries=True):
         stats, items = source.collect(db)
         source.load_answers(db, items)
         links, counts = reading.bind(g,db,items)
+        collector, dirs = None, []
+        if aligned:
+            from skill_alignment import Collector, supplements
+            collector = Collector(db)
+            dirs = supplements(cfg)
         fresh.sessions(items, cfg['home'], cfg['receipts'], cfg['decoder'], scope,
-                       counts, started+3600)
-        fresh.sources(items, cfg['library'], cfg.get('inbox'), counts)
+                       counts, started+3600, collector=collector)
+        fresh.sources(items, cfg['library'], cfg.get('inbox'), counts, collector=collector,extra=dirs)
+        if collector:
+            collector.finish(db, items, counts)
+            # Link new inputs on the same terms as the baseline. Keep earlier
+            # link diagnostics but never add two overlapping totals.
+            links, latest = reading.bind(g,db,items)
+            for k, n in latest.items():
+                counts[k] = n
         ids.lookup(items)
-        if any(not x.request or (x.paired and not (x.response and (x.reply_refs or x.base_refs)))
+        if any((not x.request and x.input_kind=='text') or (x.paired and not (x.response and (x.reply_refs or x.base_refs)))
                for x in items.values()):
             raise ValueError('unresolved_human_or_visible_reply_source')
         if summaries:

@@ -59,6 +59,22 @@ class Item:
     prompt_order: int | None = None
     time_basis: str = 'source'
     input_stamp: str | None = None
+    # Owner evidence only. Clocks with no message time must stay undated.
+    clock: str | None = None
+    clock_basis: str | None = None
+    input_kind: str = 'text'
+    actor_label: str | None = None
+    raw_key: str | None = None
+    source_order: int | None = None
+    alignment: str | None = None
+    edition_source: str | None = None
+    reply_parts: tuple = ()
+    body_hash: str | None = None
+    branch_parent: str | None = None
+    owner_reply_state: str | None = None
+    interval: str | None = None
+    agent_basis: str | None = None
+    context_class: str | None = None
 
     def accept(self, body, source):
         if (body is None or checksum(body) != self.digest or
@@ -92,7 +108,10 @@ class Item:
                    self.digest, self.reply_digest, self.paired, self.origin, self.complete,
                    self.native_source, self.input_id, self.owner_turn, self.order,
                    self.reply_refs, self.base_refs, self.models, self.agent, self.prompt_order,
-                   self.time_basis, self.input_stamp)
+                   self.time_basis, self.input_stamp, self.clock, self.clock_basis, self.input_kind,
+                   self.actor_label, self.raw_key, self.source_order, self.alignment,
+                   self.edition_source, self.reply_parts, self.body_hash, self.branch_parent,
+                   self.owner_reply_state, self.interval, self.agent_basis, self.context_class)
 
     @property
     def presentation(self):
@@ -159,8 +178,10 @@ def collect(c):
     # table. Use their reviewed personal boundary, including unanswered messages.
     for row in c.execute("""
             SELECT m.message_id,m.platform,m.thread_id,m.content_text,m.created_at_source,
-                   m.content_type,m.message_index,t.turn_id,t.user_text,t.turn_index,t.thread_id AS t_thread
-            FROM ai_chat_messages m LEFT JOIN ai_chat_turns t ON m.message_id=t.user_message_id
+                   m.content_type,m.message_index,m.external_message_id,h.external_thread_id,
+                   t.turn_id,t.user_text,t.turn_index,t.thread_id AS t_thread
+            FROM ai_chat_messages m JOIN ai_chat_threads h ON m.thread_id=h.thread_id
+            LEFT JOIN ai_chat_turns t ON m.message_id=t.user_message_id
             WHERE m.role='user' AND m.platform IN ('grok','notebooklm','windsurf')
             ORDER BY m.message_id"""):
         body = row['content_text'] or ''
@@ -178,7 +199,9 @@ def collect(c):
                     row['message_id'], bool(pair), checksum(body), None,
                     complete=bool(pair and pair['complete']), owner_turn=row['turn_id'],
                     order=row['turn_index'] or 0, prompt_order=row['message_index'],
-                    input_stamp=when, time_basis='source' if when else 'undated')
+                    input_stamp=when, time_basis='source' if when else 'undated',
+                    raw_key=row['external_message_id'], native_thread=row['external_thread_id'],
+                    input_id=row['external_message_id'], source_order=row['message_index'])
         add(item, body)
     if (set(by_turn) != set(accepted) or
             len(items) != len(accepted) + stats['totals']['withoutReply']):
@@ -216,7 +239,8 @@ def load_answers(c, items):
         answer = '\n'.join(replies[i][0] for i in ids)
         if platform in cm.LEGACY and answer:
             item.reply_digest = checksum(answer)
-        item.answer(answer, ids, [replies[i][1] for i in ids], owner=True)
+        if item.answer(answer, ids, [replies[i][1] for i in ids], owner=True):
+            item.reply_parts = tuple((i, checksum(replies[i][0]), len(replies[i][0])) for i in ids)
 
 
 def _apply(item, pair):

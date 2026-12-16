@@ -127,6 +127,34 @@ def inert(x):
     return x.replace('<|', '‹|').replace('|>', '|›').replace('\x00', ' ')
 
 
+def observe_syntax(mask, decode):
+    """Recover grammar-selected labels independently from any free-form cue.
+
+    The cue can include punctuation (even another '='), subword newlines,
+    or a number without an intervening space. Record only constrained tokens.
+    Never accept the model's prose as a label or infer missing rows.
+    """
+    parts={}
+    advance=mask._advance
+    def observe(t):
+        n=mask.row
+        collecting=mask.state in ('start','tag','subject')
+        advance(t)
+        if collecting and t!=mask.s.nl and t not in mask.s.eos:
+            parts.setdefault(n,[]).append(t)
+    mask._advance=observe
+    def result():
+        if (mask.row!=mask.size or mask.state not in ('subject','end') or
+                None not in mask.pending or len(parts)!=mask.size):
+            raise ValueError('incomplete_grammar_window')
+        only_labels='\n'.join(str(i)+' '+decode(parts[i]).strip() for i in range(1,mask.size+1))
+        out,errors=parse(only_labels,range(1,mask.size+1))
+        if any(errors.values()) or len(out)!=mask.size:
+            raise ValueError('inconsistent_grammar_tokens')
+        return out
+    return result
+
+
 class Local:
     def __init__(self, adapter, tok, model, mx, stream):
         self.adapter, self.tok, self.model, self.mx, self.stream = adapter, tok, model, mx, stream
@@ -150,8 +178,10 @@ class Local:
         out = ''
         limit = min(1024, len(numbers)*34+52)
         stop = min(started+90,end)
+        mask=self.syntax.constrain(len(numbers))
+        observed=observe_syntax(mask,self.tok.decode)
         for step in self.stream(self.model,self.tok,tokens,max_tokens=limit,prefill_step_size=4096,
-                                logits_processors=[self.syntax.constrain(len(numbers))]):
+                                logits_processors=[mask]):
             out += step.text
             if time.monotonic()>=stop:
                 raise TimeoutError('bounded_window')
@@ -160,7 +190,14 @@ class Local:
         if peak > BUDGET:
             raise ValueError('inference_memory_limit')
         elapsed = time.monotonic()-started
-        tags, errors = parse(out, numbers)
+        if step.finish_reason=='length':
+            raise ValueError('output_cut_short')
+        tags=observed()
+        check, errors = parse(out, numbers)
+        if any(tags.get(n)!=v for n,v in check.items()):
+            raise ValueError('text_and_token_labels_disagree')
+        if len(check)!=len(tags):
+            errors['grammarRecovered']=len(tags)-len(check)
         if getattr(self, 'control_only', False):
             print('isolated control', out[:1250],flush=True)
         metrics = dict(prompt=len(tokens), generated=step.generation_tokens, seconds=round(elapsed,3),

@@ -127,12 +127,14 @@ def _verified_file(home, entry):
     return p
 
 
-def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpoint=None):
+def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpoint=None, collector=None):
     prior = json.loads((receipts/'scope.json').read_bytes())
     old = {x['key']: x for x in prior['rows']}
     current = {key: (origin, path) for key, origin, path in cs.registered_files(home)}
     needed = {v.native_thread for v in items.values() if v.platform == 'codex'
               and (v.source == 'unresolved' or (v.paired and not v.response))}
+    if collector:
+        needed.update(collector.additional_sessions)
     recorded = dt.datetime.fromisoformat(manifest['at'].replace('Z', '+00:00')).timestamp()
     counts['sessionsFrozen'] = len(manifest['rows'])
     for e in manifest['rows']:
@@ -179,13 +181,16 @@ def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpo
                 recorded-e['modified']/1e9 < 300)
             _refresh_item(items, 'codex', tid, str(pair.user.line), pair, seen['digest'],
                           'codex_archive', counts, pending=pending)
+            if collector:
+                collector.accept(items, 'codex', tid, str(pair.user.line), pair, seen['digest'],
+                                 'codex_archive', counts)
         if checkpoint:
             checkpoint(tid, e, seen, pairs)
 
 
-def sources(items, library, inbox, counts):
+def sources(items, library, inbox, counts, *, collector=None, extra=()):
     config = json.loads(library.read_bytes())
-    reader = type('Reader', (), {'counts': defaultdict(Counter)})()
+    reader = type('Reader', (), {'counts': defaultdict(Counter), 'precise_clocks': bool(collector)})()
     for adapter in (cr.select_chat, cr.hermes, cr.pi, cr.bionic):
         pending = []
         for platform, tid, _, rev, origin, pair in adapter(reader, config):
@@ -193,6 +198,8 @@ def sources(items, library, inbox, counts):
                 pending.append((platform, tid, rev, origin, pair))
             else:
                 _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts)
+                if collector:
+                    collector.accept(items, platform, tid, pair.user.key, pair, rev, origin, counts)
         if pending:
             # Re-run owner placement before using any new sessions or newly
             # available replies, including compression and branch checks.
@@ -214,11 +221,15 @@ def sources(items, library, inbox, counts):
                 if pair.user.key in people:
                     _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts,
                                   root=people[pair.user.key])
+                    if collector:
+                        collector.accept(items, platform, tid, pair.user.key, pair, rev, origin, counts)
                 else:
                     counts[platform+'.roleExcluded'] += 1
-    if inbox:
-        override = dict(config, chatgpt_connector=str(inbox))
-        for platform, tid, _, rev, origin, pair in cr.select_chat(reader, override):
+    for folder in ([inbox] if inbox else []) + list(extra):
+        override = dict(config, chatgpt_connector=str(folder))
+        for platform, tid, _, rev, origin, pair in cr.select_chat(reader, override, connector_only=True):
             if origin.startswith('connector_interval'):
                 _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts, priority=True)
+                if collector:
+                    collector.accept(items, platform, tid, pair.user.key, pair, rev, origin, counts)
     return reader.counts

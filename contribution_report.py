@@ -34,6 +34,18 @@ def timestamp(v):
     return v or None
 
 
+def source_time(owner, value):
+    """For the private skills timeline, preserve the native fraction if present.
+
+    The contribution report's historical second-resolution pins stay intact.
+    """
+    if (getattr(owner, 'precise_clocks', False) and not isinstance(value, bool)
+            and isinstance(value, (int, float))):
+        secs = value/1000 if value > 100_000_000_000 else value
+        return datetime.datetime.fromtimestamp(secs,datetime.timezone.utc).isoformat(timespec='microseconds')
+    return timestamp(value)
+
+
 def chain(pages):
     heads=[r for r in pages if not r[2]['request'].get('cursor')]
     if not heads:
@@ -73,7 +85,7 @@ def inbox_pages(root):
     return groups
 
 
-def select_chat(owner, config):
+def select_chat(owner, config, *, connector_only=False):
     # Native IDs, including edits and branches, are the keys. When a short
     # connector excerpt and an exact item coexist, keep the full occurrence.
     by_key={}
@@ -94,7 +106,7 @@ def select_chat(owner, config):
                     pair.user=prev[4].user
         by_key[key]=(tid,path,rev,origin,pair,clipped)
 
-    for root in (Path(config['openai_export']),brain.HAPA_ARTIFACTS_ROOT):
+    for root in (() if connector_only else (Path(config['openai_export']),brain.HAPA_ARTIFACTS_ROOT)):
         for f in sorted(root.glob('conversations-*.json') if root!=brain.HAPA_ARTIFACTS_ROOT
                         else root.glob('*/conversations-*.json')):
             if f.is_symlink() or not f.resolve().is_relative_to(root.resolve()) or f.stat().st_size>256*1024**2:
@@ -138,9 +150,19 @@ def select_chat(owner, config):
                                      'real_time_user_audio_video_asset_pointer')
                                     for part in c.get('parts') or [])):
                             continue
-                    msg=Message(m.get('id') or nid,timestamp(m.get('create_time')),body,
+                    msg=Message(m.get('id') or nid,source_time(owner, m.get('create_time')),body,
                                 'conversation='+tid+'&message='+nid,meta.get('model_slug') or '')
                     if role=='user':
+                        if getattr(owner, 'precise_clocks', False):
+                            parent=point.get('parent')
+                            seen={nid}
+                            while parent in graph and parent not in seen:
+                                seen.add(parent)
+                                pm=graph[parent].get('message') or {}
+                                if (pm.get('author') or {}).get('role')=='user':
+                                    msg.parent_key=pm.get('id') or parent
+                                    break
+                                parent=graph[parent].get('parent')
                         asks[nid]=msg
                     else:
                         parent=point.get('parent')
@@ -184,12 +206,13 @@ def select_chat(owner, config):
                 body=visible(i.get('content') if role=='userMessage' else i.get('text'))
                 if not body.strip():
                     continue
-                stamp=timestamp(i.get('createdAt'))
+                stamp=source_time(owner, i.get('createdAt'))
                 # A conversation turn interval is weaker than a native item time.
                 if not stamp:
-                    stamp=timestamp(t.get('startedAt') if role=='userMessage' else t.get('completedAt'))
+                    stamp=source_time(owner, t.get('startedAt') if role=='userMessage' else t.get('completedAt'))
                 m=Message(str(i['id']),stamp,body,'turn='+str(t['id'])+'&item='+str(i['id']),phase=i.get('phase') or '')
                 if role=='userMessage':
+                    m.interval = str(t['id']) if not i.get('createdAt') else None
                     pairs.append(Pair(m,disposition=prompt_class(body)))
                 elif pairs:
                     pairs[-1].replies.append(m)
@@ -271,7 +294,7 @@ def hermes(owner,config):
                 tid=profile+':'+str(r['session_id'])
                 native=tid+':'+str(r['id'])
                 sig.update(digest(json.dumps([native,r['role'],r['timestamp'],body])).encode())
-                m=Message(native,timestamp(r['timestamp']),body,'message-'+str(r['id']),r['model'] or '')
+                m=Message(native,source_time(owner, r['timestamp']),body,'message-'+str(r['id']),r['model'] or '')
                 if r['role']=='user':
                     kind=prompt_class(body)
                     if re.match(r'(?i)^\s*[\[<](system|automated|context|compaction|assistant|agent|tool|'
@@ -319,7 +342,7 @@ def pi(owner,config):
                 if not isinstance(m,dict) or m.get('role') not in ('user','assistant'):
                     continue
                 body=visible(m.get('content'))
-                msg=Message(str(r.get('id') or n),timestamp(r.get('timestamp')),body,'line:'+str(n),m.get('model') or '')
+                msg=Message(str(r.get('id') or n),source_time(owner, r.get('timestamp')),body,'line:'+str(n),m.get('model') or '')
                 if m['role']=='user':
                     current=Pair(msg,disposition=prompt_class(body))
                     pairs.append(current)
@@ -371,7 +394,7 @@ def bionic(owner,config):
             for k in reversed(links):
                 row=entries[k]
                 body='\n'.join(row.get('text',[]))
-                msg=Message(k,timestamp(row['stamp']),body,'entry:'+k)
+                msg=Message(k,source_time(owner, row['stamp']),body,'entry:'+k)
                 if row['role']=='user':
                     if row['injected']=='object' or row['skip']:
                         current=None
