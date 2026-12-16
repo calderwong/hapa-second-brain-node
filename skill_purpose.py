@@ -16,7 +16,7 @@ import skill_focus as focus
 import skill_mine as first
 import skill_study as study
 import skill_scaffold as sc
-from skill_judge import prepare_model,sha,compact
+from skill_judge import prepare_model,sha,compact,inert
 
 LIMIT=14400
 WIDTH=9
@@ -65,11 +65,47 @@ def cases(ed):
             yield v,row,bound,a,b
 
 
+def fit(task):
+    """Partition dense text by its encoded size before model tokenization.
+
+    The model has a fixed context, including instructions, output and template.
+    A character bound alone cannot contain non-Latin text or escaped payloads.
+    Each continuation keeps the full source digest and its exact [a,b) slice.
+    """
+    v,row,bound,a,b=task
+    if len(inert(compact(row)).encode())<=7200:
+        yield task
+        return
+    if b-a<2:
+        raise ValueError('oversize_intent_header')
+    s=v.request
+    mid=(a+b)//2
+    cut=max(s.rfind(sep,a+(mid-a)//2,mid) for sep in ('\n','. ',' '))+1
+    cut=cut if a<cut<b else mid
+    for start,end in ((a,cut),(cut,b)):
+        cell={**row,'current':s[start:end]}
+        if start:
+            cell.update(opening=s[:min(start,360)],continuation=True)
+        context=sha(compact([v.ref,v.digest,start,end,cell]))
+        yield from fit((v,cell,context,start,end))
+
+
+def resume(tasks,journal):
+    for task in tasks:
+        v,_,bound,_,_=task
+        if (v.ref,bound) in journal:
+            # A whole part previously fit the exact model and was sealed.
+            # Re-use it instead of reading both the whole part and its slices.
+            yield task
+        else:
+            yield from fit(task)
+
+
 def plan(ed,target,*,spans=False):
     journal=load(focus.folder(target),focus) if spans else load(folder(target))
     done=defaultdict(list)
     gaps=[]
-    for task in (focus.cases(ed) if spans else cases(ed)):
+    for task in (focus.cases(ed) if spans else resume(cases(ed),journal)):
         v,row,bound,a,b=task
         prior=journal.get((v.ref,bound))
         if prior is None:

@@ -1,4 +1,6 @@
 """Prepare a sealed owner edition and restore its evidence only when needed."""
+from __future__ import annotations
+
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
@@ -25,6 +27,34 @@ class Edition:
     scope: dict
     pins: dict
     projects: list
+    reconciliation: dict | None = None
+
+
+def crosswalk(baseline,items):
+    """Compare the existing owner denominator by exact occurrence, never two totals alone.
+
+    A late visible reply, a new input and a media-only reference affect the
+    calculation differently. Do not infer a loss of history from their net delta.
+    """
+    if baseline.keys()-items.keys():
+        raise ValueError('owner_input_dropped')
+    names=('paired','withoutReply','newToView')
+    outcomes=('textPaired','textWithoutReply','referencePaired','referenceWithoutReply')
+    rows={n:dict.fromkeys(outcomes,0) for n in names}
+    channels={}
+    for ref,v in items.items():
+        if ref in baseline:
+            digest,paired=baseline[ref]
+            if digest!=v.digest:
+                raise ValueError('owner_input_changed')
+            group='paired' if paired else 'withoutReply'
+        else:
+            group='newToView'
+        key=('text' if v.input_kind=='text' else 'reference')+('Paired' if v.paired else 'WithoutReply')
+        rows[group][key]+=1
+        section=channels.setdefault(v.platform,{n:dict.fromkeys(outcomes,0) for n in names})
+        section[group][key]+=1
+    return dict(baseline=len(baseline),current=len(items),rows=rows,byHarness=channels)
 
 
 def configuration(path):
@@ -58,6 +88,7 @@ def load(cfg, *, summaries=True, aligned=False):
     with closing(cs.ro(cfg['database'])) as db, reading.gateway(registry) as g:
         db.execute('BEGIN')
         stats, items = source.collect(db)
+        baseline={k:(v.digest,v.paired) for k,v in items.items()}
         source.load_answers(db, items)
         links, counts = reading.bind(g,db,items)
         collector, dirs, runs = None, [], None
@@ -90,4 +121,4 @@ def load(cfg, *, summaries=True, aligned=False):
                     policy=g.pin, registry=reading.file_pin(registry), projects=source.key(projects))
         if notes:
             pins.update(notes.pins)
-        return Edition(stats, items, notes, counts, scope, pins, projects)
+        return Edition(stats, items, notes, counts, scope, pins, projects,crosswalk(baseline,items))

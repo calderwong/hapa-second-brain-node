@@ -171,6 +171,7 @@ def evidence(rows,record,ed,methods):
     tally['textConversations']=len({r['conversation'] for r in rows if r['inputKind']=='text'})
     tally['pairedConversations']=len({r['conversation'] for r in rows if r['paired'] and r['inputKind']=='text'})
     return dict(measured=dict(tally),sources=record,methods=methods,labels=dict(ed.count),
+                reconciliation=getattr(ed,'reconciliation',None),
                 reading=dict(ed.reading.coverage),scopes=ed.reading.scopes,
                 stages=dict(Counter(r['ownerReplyState'] for r in rows)),
                 agency=dict(Counter(r['agentBasis'] for r in rows)),

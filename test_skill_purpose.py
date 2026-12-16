@@ -106,3 +106,19 @@ class IntentTests(TestCase):
             self.assertEqual(simulate(prefetch,rendered),[['R2q','R3q']])
             with self.assertRaisesRegex(ValueError,'tokens_and_rendered'):
                 simulate(prefetch,rendered.replace('learn','implement'))
+
+class DenseInput(TestCase):
+    def test_exact_boundaries_resume_and_prior_full_read(self):
+        v=fake(1,text=('💡台灣. Model note.\n'*770))
+        ed=SimpleNamespace(items={v.ref:v})
+        original=list(purpose.cases(ed))
+        cells=list(purpose.resume(original,{}))
+        self.assertGreater(len(cells),len(original))
+        self.assertEqual(''.join(r['current'] for _,r,*_ in cells),v.request)
+        for v,row,pin,a,b in cells:
+            self.assertEqual(v.request[a:b],row['current'])
+            self.assertLessEqual(len(purpose.inert(purpose.compact(row)).encode()),7200)
+        sealed={(v.ref,pin):True for v,_,pin,*_ in original}
+        self.assertEqual(list(purpose.resume(original,sealed)),original)
+        partial={(v.ref,cells[0][2]):True}
+        self.assertEqual(list(purpose.resume(original,partial)),cells)

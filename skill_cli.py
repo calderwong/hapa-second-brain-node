@@ -104,7 +104,7 @@ def coverage(cfg):
         accepted=dec.corrections(cfg.get('corrections'),ed.items)
         current=all(r['ownerReview']==(accepted.get(r['occurrence']) or {}).get('id')
                     for r in latest['rows'])
-    return dict(scopeAt=ed.scope['at'],positions=len(ed.items),text=denom,referenceOnly=len(ed.items)-denom,
+    return dict(reconciliation=getattr(ed,'reconciliation',None),scopeAt=ed.scope['at'],positions=len(ed.items),text=denom,referenceOnly=len(ed.items)-denom,
                 paired=sum(c['paired'] for c in channels.values()),
                 textThreads=len({v.conversation for v in cohort.values()}),
                 textWithReadings=sum(c['withPriorReading'] for c in channels.values()),
@@ -182,6 +182,7 @@ def resolve_many(cfg,index,labels,*,replies=False,notes=False):
 def info(index,head):
     return dict(edition=index['edition'],through=index['through'],scopeAt=index['scopeAt'],
                 names=head['terms'],counts=index['report']['measured'],
+                reconciliation=index['report'].get('reconciliation'),
                 linkage=index['report']['stages'],readings=index['report']['lanes'],
                 support=index['report']['support'],clocks=index['report']['clocks'],
                 harnessRoles=index['report']['agency'])

@@ -310,3 +310,21 @@ class MapSelection(TestCase):
                 skill_find.from_selection(doc,s)
         with self.assertRaisesRegex(ValueError,'without_extra_filters'):
             skill_find.from_selection(doc,token,query='extra')
+
+class OwnerReconciliation(TestCase):
+    def test_baseline_movement_not_a_net_delta(self):
+        import skill_scaffold as sc
+        _,ed=fixture()
+        items=list(ed.items.values())
+        old={v.ref:(v.digest,v.paired) for v in items[:-1]}
+        old[items[0].ref]=(items[0].digest,False)
+        rows=sc.crosswalk(old,ed.items)['rows']
+        self.assertEqual(rows['withoutReply']['textPaired'],1)
+        self.assertEqual(rows['newToView']['textPaired'],1)
+        self.assertEqual(rows['paired']['referencePaired'],1)
+        self.assertEqual(sum(sum(d.values()) for d in rows.values()),len(items))
+        damaged={**old,items[0].ref:('bad',True)}
+        with self.assertRaisesRegex(ValueError,'changed'):
+            sc.crosswalk(damaged,ed.items)
+        with self.assertRaisesRegex(ValueError,'dropped'):
+            sc.crosswalk(old,{})
