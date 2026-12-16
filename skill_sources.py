@@ -75,6 +75,7 @@ class Item:
     interval: str | None = None
     agent_basis: str | None = None
     context_class: str | None = None
+    ledger_link: str | None = None
 
     def accept(self, body, source):
         if (body is None or checksum(body) != self.digest or

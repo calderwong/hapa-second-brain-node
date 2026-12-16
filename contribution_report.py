@@ -67,9 +67,11 @@ def chain(pages):
         cursor=max(options,key=lambda r:r[0].stat().st_mtime_ns)
 
 
-def inbox_pages(root):
+def inbox_pages(root, *, thread=None):
     groups=collections.defaultdict(list)
-    files=sorted(root.glob('*/*.json'))
+    if thread is not None and not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}',thread):
+        raise ValueError('wrong_connector_selector')
+    files=sorted(root.glob((thread or '*')+'/*.json'))
     if sum(f.stat().st_size for f in files)>128*1024**2:
         raise ValueError('inbox_limit')
     for f in files:
@@ -85,7 +87,7 @@ def inbox_pages(root):
     return groups
 
 
-def select_chat(owner, config, *, connector_only=False):
+def select_chat(owner, config, *, connector_only=False, thread=None, version=None):
     # Native IDs, including edits and branches, are the keys. When a short
     # connector excerpt and an exact item coexist, keep the full occurrence.
     by_key={}
@@ -113,9 +115,13 @@ def select_chat(owner, config, *, connector_only=False):
                 raise ValueError('export_path')
             raw=f.read_bytes()
             sha=hashlib.sha256(raw).hexdigest()
+            if version and sha!=version:
+                continue
             stats['sourceFiles']+=1
             for conv in json.loads(raw):
                 tid=conv.get('conversation_id') or conv.get('id')
+                if thread and tid!=thread:
+                    continue
                 if not tid:
                     stats['noNativeConversation']+=1
                     continue
@@ -182,7 +188,7 @@ def select_chat(owner, config, *, connector_only=False):
                         selected=[max(items,key=lambda a:a[1].stamp or '')[1]]
                         stats['alternatePath']+=1
                     put(tid,f,sha,'openai_export',Pair(msg,selected,prompt_class(msg.body) if msg.body.strip() else 'mediaOnly',bool(selected)))
-    groups=inbox_pages(Path(config['chatgpt_connector']))
+    groups={} if version else inbox_pages(Path(config['chatgpt_connector']),thread=thread)
     for tid,pages in sorted(groups.items()):
         selected=list(chain(pages))
         stats['inboxThreads']+=1

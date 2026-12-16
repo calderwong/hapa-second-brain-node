@@ -1,0 +1,268 @@
+"""A compact private text index. Store reference postings, not transcripts."""
+from __future__ import annotations
+
+from array import array
+from collections import Counter,defaultdict
+from contextlib import closing
+from datetime import datetime,timezone
+import hashlib
+import math
+import re
+import struct
+import unicodedata
+
+import skill_decisions as rules
+import skill_ids as ids
+import skill_inventory as inv
+import skill_rubric as vocab
+
+MAGIC=b'HTURN2.0'
+HEADER=struct.Struct('>8s32sII')
+TERM=struct.Struct('>12sII')
+POST=struct.Struct('>I')
+TIER={'human':1,'response':2,'reading':4,'chapter':8}
+MAX_BYTES=40*inv.MIB
+STOP=frozenset(('the a an on an as about at was is of for through do i me my can you this that and or '
+                'in to please could how from it be what with if by are where').split())
+TOKEN=re.compile(r"[^\W_]{2,48}",re.UNICODE)
+
+
+def tokens(text):
+    return {w for w in TOKEN.findall(unicodedata.normalize('NFKC',text).casefold())
+            if w not in STOP and (not w.isdigit() or len(w)<=5)}
+
+
+def fingerprint(edition,word):
+    # Compartmentalize the postings by edition. This is not encryption.
+    return hashlib.blake2s(word.encode(),digest_size=12,key=bytes.fromhex(edition)).digest()
+
+
+def build(ed,index):
+    if len(index['rows'])>=2**28:
+        raise ValueError('posting_format_limit')
+    records={}
+    cache={}
+    num=0
+    for i,row in enumerate(index['rows']):
+        ref=row['occurrence']
+        v=ed.items[ref]
+        fields=Counter()
+        def add(values,mask):
+            for t in values:
+                fields[t]|=mask
+        add(tokens(v.request or ''),1)
+        add(tokens(v.response or ''),2)
+        for n in ed.reading.notes.get(ref,()):
+            if n.basis=='partial':
+                continue
+            pin=n.pin()
+            if n.kind in ('volume','chapter'):
+                if pin not in cache:
+                    cache[pin]=tokens(n.text)
+                add(cache[pin],8)
+            else:
+                add(tokens(n.text),4)
+        for t,bits in fields.items():
+            if t not in records:
+                records[t]=array('I')
+            records[t].append((i<<4)|bits)
+        num+=len(fields)
+        if HEADER.size+TERM.size*len(records)+POST.size*num>MAX_BYTES:
+            raise ValueError('private_search_budget')
+    total=HEADER.size+TERM.size*len(records)+POST.size*num
+    data=bytearray(total)
+    HEADER.pack_into(data,0,MAGIC,bytes.fromhex(index['edition']),len(records),len(index['rows']))
+    start=HEADER.size+TERM.size*len(records)
+    offset=HEADER.size
+    previous=b''
+    for digest,t in sorted((fingerprint(index['edition'],w),w) for w in records):
+        if digest==previous:
+            raise ValueError('term_collision')
+        previous=digest
+        hits=records.pop(t)
+        TERM.pack_into(data,offset,digest,start,len(hits))
+        offset+=TERM.size
+        for v in hits:
+            POST.pack_into(data,start,v)
+            start+=POST.size
+    if start!=len(data):
+        raise ValueError('posting_count_mismatch')
+    return bytes(data)
+
+
+class Terms:
+    def __init__(self,raw,index):
+        if len(raw)<HEADER.size or len(raw)>MAX_BYTES:
+            raise ValueError('wrong_postings_length')
+        header,key,self.n,self.rows=HEADER.unpack_from(raw,0)
+        if (header!=MAGIC or key.hex()!=index['edition'] or self.rows!=len(index['rows']) or
+                HEADER.size+self.n*TERM.size>len(raw)):
+            raise ValueError('different_term_edition')
+        self.raw=raw
+        self.key=key.hex()
+
+    def find(self,word):
+        digest=fingerprint(self.key,word)
+        lo,hi=0,self.n
+        while lo<hi:
+            mid=(lo+hi)//2
+            k,p,q=TERM.unpack_from(self.raw,HEADER.size+mid*TERM.size)
+            if k<digest:
+                lo=mid+1
+            elif k>digest:
+                hi=mid
+            else:
+                if p<HEADER.size+self.n*TERM.size or p+q*POST.size>len(self.raw):
+                    raise ValueError('invalid_posting_offsets')
+                last=-1
+                for off in range(p,p+q*POST.size,POST.size):
+                    n=POST.unpack_from(self.raw,off)[0]
+                    i=n>>4
+                    if not last<i<self.rows or not n&15:
+                        raise ValueError('invalid_posting')
+                    yield i,n&15
+                    last=i
+                return
+
+    def rank(self,q,*,side='any',match='all'):
+        words=tokens(q)
+        if len(q)>500 or not 1<=len(words)<=24:
+            raise ValueError('use_1_to_24_specific_terms')
+        mask=15 if side=='any' else TIER[side]
+        scores,matched=Counter(),Counter()
+        labels=defaultdict(Counter)
+        for token in sorted(words):
+            found={i:flags&mask for i,flags in self.find(token) if flags&mask}
+            weight=1+math.log((self.rows+1)/(len(found)+1))
+            for i,bits in found.items():
+                matched[i]+=1
+                scores[i]+=weight*(4*bool(bits&1)+1.4*bool(bits&2)+1.15*bool(bits&4)+.45*bool(bits&8))
+                labels[i].update(k for k,m in TIER.items() if bits&m)
+        return {i:(round(n,6),dict(labels[i])) for i,n in scores.items()
+                if match=='any' or matched[i]==len(words)}
+
+
+def term_file(cfg,index,head):
+    p=inv.versioned(cfg,index['edition'],'postings')
+    inv.owner_file(p)
+    if p.stat().st_size>MAX_BYTES:
+        raise ValueError('oversize_search_file')
+    raw=p.read_bytes()
+    if inv.content_hash(raw)!=head['postings']:
+        raise ValueError('postings_integrity')
+    return Terms(raw,index)
+
+
+def get(index,label):
+    if not label or not ids.ID.fullmatch(label):
+        raise ValueError('exact_turn_id_required')
+    result=[r for r in index['rows'] if label==r['id'] or label in r['aliases']]
+    if len(result)!=1:
+        raise ValueError('unknown_or_ambiguous_turn_id')
+    return result[0]
+
+
+def relation(a,b):
+    if a['occurrence']==b['occurrence']:
+        return 0,[]
+    def facts(r):
+        tags=[rules.parsed(t) for t in rules.practice(r['tags'])]
+        return ({x[1] for x in tags},{x[3] for x in tags}-{'none','other'},set(r['projects']),
+                {i for group in r['reading']['groups'].values() for i in group})
+    reasons=[]
+    total=0
+    for left,right,(label,unit) in zip(facts(a),facts(b),(
+            ('same activity',1),('subject',3),('project',6),('linked reading',8))):
+        overlap=left&right
+        if overlap:
+            reasons.append(label)
+            total+=unit*min(len(overlap),2)
+    if a['conversation']==b['conversation']:
+        distance=abs(a['position']-b['position'])
+        total+=3+8/(distance+1)
+        reasons.append('same conversation')
+    return (round(total,4),reasons) if total>1 else (0,[])
+
+
+def select_tags(row,family=None,code=None,role=None,topic=None,area=None):
+    # All facets must target the SAME tag on an input.
+    return [tag for tag in row['tags'] for f,c,r,t in [rules.parsed(tag)]
+            if (not family or f==family) and (not code or c==code)
+            and (not role or role==vocab.ROLES[r]) and (not topic or t==topic)
+            and (not area or vocab.SUBJECTS.get(t,{}).get('area')==area)]
+
+
+def summary(row):
+    fields=('id','at','timeBasis','agentBasis','harness','tags','inputKind','ownerReplyState',
+            'words','replyWords','replyCount','position','conversationLength','projects')
+    return {**{k:row[k] for k in fields},'notes':row['reading']['sources'],
+            'evidence':[b['support'] for b in row['attribution']]}
+
+
+def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side='any',near=None,
+           project=None,agent=None,model=None,harness=None,since=None,until=None,source=None,
+           status=None,order='recent',thread=None, **facets):
+    if not 1<=limit<=100 or offset<0:
+        raise ValueError('bad_window')
+    if project and project not in index['catalog']:
+        raise ValueError('unknown_project')
+    selected=(get(index,near) if near else None)
+    conversation=get(index,thread)['conversation'] if thread else None
+    ranking=terms.rank(query,side=side,match=match) if query else None
+    for value in (since,until):
+        if value:
+            datetime.strptime(value,'%Y-%m-%d')
+    if since and until and since>until:
+        raise ValueError('invalid_date_range')
+    result=[]
+    dated=0
+    threads=set()
+    for i,r in enumerate(index['rows']):
+        if ranking is not None and i not in ranking:
+            continue
+        if conversation and conversation!=r['conversation']:
+            continue
+        if project and project not in r['projects']:
+            continue
+        if status and status!=r['ownerReplyState']:
+            continue
+        if harness and harness not in (r['harnessCode'],r['harness']):
+            continue
+        if agent and agent!=r['agentCode'] or model and model!=r['modelCode']:
+            continue
+        if source and source not in r['reading']['sources']:
+            continue
+        day=(r['at'] or '')[:10]
+        if (since or until) and (not day or since and day<since or until and day>until):
+            continue
+        tags=select_tags(r,**facets)
+        if not tags:
+            continue
+        if selected:
+            score,why=relation(selected,r)
+            if not score:
+                continue
+        else:
+            score,why=0,[]
+        if ranking is not None:
+            score+=ranking[i][0]
+        threads.add(r['conversation'])
+        dated+=bool(r['at'])
+        result.append((score,why,tags,i))
+    if thread:
+        result.sort(key=lambda entry:index['rows'][entry[-1]]['position'])
+    else:
+        result.sort(key=lambda x:(-x[0],not bool(index['rows'][x[-1]]['at']),
+                                  x[-1] if order=='earliest' else -x[-1]))
+    hits=[]
+    for score,why,tags,i in result[offset:offset+limit]:
+        hit=summary(index['rows'][i])
+        hit['matches']=tags
+        if selected:
+            hit['relatedBy']=why
+        if ranking is not None:
+            hit['termMatches']=ranking[i][1]
+        hits.append(hit)
+    return dict(edition=index['edition'],total=len(result),conversations=len(threads),dated=dated,
+                undated=len(result)-dated,offset=offset,next=(
+                    offset+limit if offset+limit<len(result) else None),hits=hits)

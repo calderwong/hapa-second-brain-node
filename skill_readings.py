@@ -213,7 +213,8 @@ def bind(g, owner, items):
             continue
         v = items[next(iter(refs))]
         if v.source == 'unresolved' and m in revisions:
-            v.accept(revisions[m], 'ledger')
+            if v.accept(revisions[m], 'ledger'):
+                v.ledger_link=m
         linked[m] = v.ref
     counts['matchedLedgerMessages'] = len(linked)
     counts['linkedInputs'] = len(set(linked.values()))

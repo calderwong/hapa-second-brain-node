@@ -42,6 +42,9 @@ class Chronology(unittest.TestCase):
         self.assertEqual(d['clockConflicts'],1)
         self.assertEqual(d['restoredFractions'],1)
         wild=fake(5,'2026-02-02T14:00:00')
+        self.assertTrue(ids.handle(wild).startswith(f'UNDATED.{wild.conversation[:8]}.000000005-'))
+        self.assertLess(ids.handle(wild), ids.handle(fake(12, None)))
+        wild.source_order=None
         self.assertTrue(ids.handle(wild).startswith('UNDATED-'))
         self.assertEqual(report.source_time(type('A',(),{'precise_clocks':True})(),1001001001001),
                          '2001-09-20T15:50:01.001000+00:00')
