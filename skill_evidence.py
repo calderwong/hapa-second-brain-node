@@ -164,7 +164,106 @@ def check_clauses(v,raw,candidates,human,related,early,late,checks):
                  'direct-command',12)
 
 
-def reconcile(v,segments,context,acts,notes,review,records):
+def statement_evidence(v,units,raw,candidates,human,related,early,late,checks):
+    """Settle disagreements with the exact words of a separate statement.
+
+    Never let a longer message collect more votes through repetition. A unit
+    contributes at most once per family and role. The same local model reads
+    all views, so a statement alone cannot establish personally performed work.
+    """
+    if not units:
+        return
+    text=cue.clean(v.request)
+    proposals={}
+    for part in units:
+        validate(part['labels'])
+        a,b=part['a'],part['b']
+        if (a<0 or b<=a or b>len(v.request) or
+                part['body']!=mine.sha(v.request[a:b]) or part['digest']!=v.digest):
+            raise ValueError('statement_source_mismatch')
+        line=text[a:b].strip()
+        if (not line or rules.QUOTED.search(v.request[a:b]) or
+                len(line)<.75*len(v.request[a:b].strip()) or
+                rules.STATUS.fullmatch(line) or CHECK_IN.fullmatch(line)):
+            continue
+        question=rules.QUESTION_ACTION.match(line) or line.endswith('?')
+        conditional=re.match(r"^(?:if|whether|unless|suppose|imagine)\b",line)
+        for verb in part['labels']:
+            role=verb[2]
+            family=vocab.CODES[verb[:2]][0]
+            p,c=early.get(family),late.get(family)
+            peers=[x[1]+x[2] for x in (p,c) if x]
+            peers.extend(k for k in checks if k[0]==verb[0])
+            spans=[s for s in raw[family] if a<=s[3]<b]
+            anchored={rules.ROLES_TO_CODE[s[1]] for s in spans}
+            votes=sum(x[2]==role for x in peers)
+            corroborated=role in anchored
+            if role=='r' and not (rules.SPEAKER.search(line) and (votes or corroborated)):
+                continue
+            if role=='d':
+                if family not in ('review','decide','design','explain','research'):
+                    if not (votes>=2 and corroborated):
+                        continue
+                if family=='review' and (conditional or (question and not corroborated)):
+                    continue
+                if question and not votes and not corroborated:
+                    continue
+                if not votes and not corroborated:
+                    # A single interpretation of an unanchored phrase cannot
+                    # supply a demonstrated action. Allow an explicit limit
+                    # when another read agrees on the activity or mode.
+                    if not (family=='decide' and peers and rules.DECISION.search(line)):
+                        continue
+            if role=='q':
+                if 'd' in anchored and not votes and not question and not corroborated:
+                    continue
+                if not (peers or corroborated):
+                    continue
+                if conditional and not (votes or corroborated):
+                    continue
+            # One clear statement can disambiguate a minor family in a
+            # multi-part input. Multiple parts naming it cannot pile up.
+            priority=(votes,int(corroborated),peers.count(verb),int(bool(spans)),-(b-a))
+            key=family,role
+            if key not in proposals or priority>proposals[key][0]:
+                proposals[key]=(priority,verb,spans,[a,b],peers)
+    for (family,role),(priority,verb,spans,interval,peers) in proposals.items():
+        p,c=early.get(family),late.get(family)
+        old=candidates.get(family)
+        votes,anchor=priority[:2]
+        if old and old[2][2]==role:
+            weight,rank,tag,why=old
+            # Keep an existing verified observation, including its role.
+            if why.get('support')=='review-observation' and why.get('clause'):
+                if not interval[0]<=why['clause'][1]<interval[1]:
+                    continue
+            why=dict(why,unit=interval,statement=verb)
+            candidates[family]=(weight+3+anchor,rank,tag,why)
+            continue
+        if old:
+            old_role=old[2][2]
+            if old[3].get('support') in ('review-observation','direct-command','human-report'):
+                continue
+            if (old_role=='d' and role!='d' and
+                    (old[3].get('clause') or any(x[2]=='d' for x in peers))):
+                continue
+            if not anchor and votes<=sum(x[2]==old_role for x in peers):
+                continue
+        weight=4*votes+3*anchor+3
+        if role=='d' and family in ('review','decide','design'):
+            weight+=1
+        code=alternate_code(verb,p,c)
+        topic=subject(p,c,spans,human,related)
+        why=rules.reason_for(family,role,p,c,spans,role=='r')
+        if not (p or c):
+            why['support']='statement+clause' if anchor else 'statement+actor'
+            why['agreement']='role' if votes else 'single'
+        why.update(unit=interval,statement=verb)
+        candidates[family]=(max(old[0] if old else 0,weight),old[1] if old else 3,
+                            code+role+'.'+topic,provenance(why,code+role,checks))
+
+
+def reconcile(v,segments,context,acts,notes,review,records,statements=()):
     tags,reasons,human,related=rules.resolve(v,segments,context,acts,notes,review)
     if v.input_kind!='text' or review:
         return tags,reasons,human,related
@@ -266,6 +365,7 @@ def reconcile(v,segments,context,acts,notes,review,records):
             score+=4
         candidates[family]=(score,rank,tag,provenance(basis,tag,checks))
     check_clauses(v,raw,candidates,human,related,early,late,checks)
+    statement_evidence(v,statements,raw,candidates,human,related,early,late,checks)
     ranked=sorted(candidates.values(),key=lambda z:(-z[0],z[1]))[:3]
     if ranked:
         ranked.sort(key=lambda z:z[1])

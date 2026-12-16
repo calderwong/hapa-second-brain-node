@@ -60,3 +60,44 @@ class SeparateActions(TestCase):
             v.request=v.request.replace('overlaps','vanished')
             with self.assertRaisesRegex(ValueError,'finish_sentence'):
                 purpose.aligned(ed,root,spans=True)
+
+class SupportLinks(TestCase):
+    def resolve(self,words,first,second,verbs,clause_labels,change=None):
+        import skill_decisions as rules
+        import skill_evidence as evidence
+        v=fake(1,text=words)
+        pieces=[dict(a=a,b=b,body=sha(v.request[a:b]),digest=v.digest,labels=lbl)
+                for (_,_,_,a,b),lbl in zip(focus.units(v),clause_labels,strict=True)]
+        if change:
+            pieces[0].update(change)
+        return evidence.reconcile(v,[dict(tags=first,**{'from':0,'to':len(words)})],
+                 dict(tags=second),rules.direct(words),(),None,
+                 [dict(a=0,b=len(words),labels=verbs)],statements=pieces)[:2]
+
+    def test_different_clauses_can_support_different_intents(self):
+        msg='The chart is still missing. Please explain how the axes work.'
+        tags,basis=self.resolve(msg,['V3d.math'],['E1q.math'],['V3d','E1q'],[['V3d'],['E1q']])
+        self.assertIn('E1q.math',tags)
+        self.assertIn('V3d.math',tags)
+        for family,word in [('E','axes'),('V','chart')]:
+            which=next(i for i,t in enumerate(tags) if t.startswith(family))
+            a,b=basis[which]['unit']
+            self.assertIn(word,msg[a:b])
+
+    def test_same_focus_and_full_read_is_one_invocation(self):
+        tags,basis=self.resolve('Please check the total. Then check the date.',
+                ['V1q.math'],['V1q.math'],['V1q'],[['V1q'],['V1q']])
+        self.assertEqual(tags,['V1q.math'])
+        self.assertEqual(len(basis),1)
+
+    def test_focus_cannot_invent_output_or_performed_review(self):
+        tags,basis=self.resolve('Can you check the total? Then build the table.',
+                ['V1q.math'],['B1q.math'],['V1q','B1q'],[['V1d'],['B1d']])
+        self.assertEqual({t[:3] for t in tags},{'V1q','B1q'})
+        self.assertTrue(all('unit' not in x for x in basis))
+
+    def test_require_exact_span_and_input(self):
+        for edits in [dict(digest='bad'),dict(body='bad'),dict(b=999999),dict(a=-6)]:
+            with self.assertRaisesRegex(ValueError,'statement_source_mismatch'):
+                self.resolve('Could you check the sum? Then check the date.',
+                    ['V1q.math'],['V1q.math'],['V1q'],[['V1q'],['V1q']],edits)
