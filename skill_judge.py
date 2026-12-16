@@ -155,6 +155,26 @@ def observe_syntax(mask, decode):
     return result
 
 
+def verify_rendered(text,labels):
+    """Cross-check ordered, delimited suffixes without parsing the intervening cue.
+
+    The generated ordinal can run directly into a digit in the free cue.
+    Its authoritative length comes from the grammar. Every row must still
+    have its exact terminal tag sequence, in order, in the rendered text.
+    """
+    cursor=0
+    for i in range(1,len(labels)+1):
+        if i not in labels:
+            raise ValueError('missing_grammar_ordinal')
+        suffix=' = '+' '.join(code+role+'.'+subject for code,role,subject in labels[i])
+        found=re.compile(re.escape(str(i))+r'.*?'+re.escape(suffix)+r'[ \t]*(?:\r?\n|$)',re.S).match(text,cursor)
+        if not found:
+            raise ValueError('text_and_token_labels_disagree')
+        cursor=found.end()
+    if text[cursor:].strip():
+        raise ValueError('unexpected_rendered_suffix')
+
+
 class Local:
     def __init__(self, adapter, tok, model, mx, stream):
         self.adapter, self.tok, self.model, self.mx, self.stream = adapter, tok, model, mx, stream
@@ -194,10 +214,9 @@ class Local:
             raise ValueError('output_cut_short')
         tags=observed()
         check, errors = parse(out, numbers)
-        if any(tags.get(n)!=v for n,v in check.items()):
-            raise ValueError('text_and_token_labels_disagree')
-        if len(check)!=len(tags):
-            errors['grammarRecovered']=len(tags)-len(check)
+        if check!=tags:
+            verify_rendered(out,tags)
+            errors['grammarRecovered']=sum(check.get(n)!=v for n,v in tags.items())
         if getattr(self, 'control_only', False):
             print('isolated control', out[:1250],flush=True)
         metrics = dict(prompt=len(tokens), generated=step.generation_tokens, seconds=round(elapsed,3),

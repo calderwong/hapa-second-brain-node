@@ -9,6 +9,7 @@ import re
 
 import skill_decisions as dec
 import skill_inventory as inv
+import skill_ids as ids
 import skill_rubric as vocab
 
 SCHEMA='hapa.skill-activity/2'
@@ -106,7 +107,32 @@ def project(pairs,others):
             if topic in SUBJECTS:
                 hits[topic+'.'+family]+=1
     return dict(metrics(pairs,sparse=True),responseOnly=others,
+                months=dict(Counter(day(r['at'])[:7] if r['at'] else 'undated' for r in pairs)),
                 links=dict(sorted(hits.items())))
+
+
+def time_buckets(rows):
+    """Full human text scope, including rows with no visible reply."""
+    by_month=defaultdict(list)
+    by_source=defaultdict(list)
+    by_mention=defaultdict(list)
+    def volume(items):
+        return dict(inputs=len(items),conversations=len({x['conversation'] for x in items}),
+                    paired=sum(bool(x['paired']) for x in items),
+                    inputWords=sum(x['words'] for x in items),replyWords=sum(x['replyWords'] for x in items))
+    for row in rows:
+        month=day(row['at'])[:7] if row['at'] else 'undated'
+        h=row['harness']
+        if h not in ids.HARNESSES:
+            raise ValueError('unsupported_channel')
+        by_month[month,h].append(row)
+        by_source[h].append(row)
+        k='inputs' if row['projects'] else 'responses' if row['replyProjects'] else 'other'
+        by_mention[k].append(row)
+    return dict(
+        calendar=[dict(month=m,harness=h,**volume(by_month[m,h])) for m,h in sorted(by_month)],
+        channels={h:volume(r) for h,r in sorted(by_source.items())},
+        mentions={k:volume(by_mention[k]) for k in ('inputs','responses','other')})
 
 
 def export(index):
@@ -171,7 +197,7 @@ def export(index):
         raise ValueError('aggregate_mismatch')
     data=dict(schema=SCHEMA,edition=index['edition'],through=day(index['through']),
               snapshot=day(index['scopeAt']),measurements=source,linked=units,lanes=lanes,
-              allText=metrics(text),active=metrics(practice),context=metrics(context),
+              allText=metrics(text),active=metrics(practice),context=metrics(context),**time_buckets(text),
               contextTypes={k:total[k] for k in vocab.CODES if k not in CODES},
               tagsPerInput=[counts[k] for k in range(4)],responses={k:states[k] for k in REPLY},
               years={k:metrics(v) for k,v in years.items()},

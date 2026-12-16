@@ -122,6 +122,10 @@ class Inventory(TestCase):
         self.assertEqual(p['actions']['review']['kinds']['V3']['paired'],0)
         self.assertEqual(p['allText']['conversations'],3)
         self.assertEqual(p['measurements']['referencePairs'],1)
+        self.assertEqual(sum(b['inputs'] for b in p['calendar']),6)
+        self.assertEqual(p['mentions']['inputs']['inputs'],2)
+        self.assertEqual(p['channels']['codex']['conversations'],3)
+        self.assertEqual(sum(b['inputWords'] for b in p['calendar']),p['measurements']['inputWords'])
 
     def test_closed_projection(self):
         doc,_=fixture()

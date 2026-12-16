@@ -75,3 +75,14 @@ class Reconciliation(TestCase):
         v=fake(1)
         with self.assertRaisesRegex(ValueError,'both_reads'):
             d.resolve(v,[],{'tags':['C3c.none']},[])
+
+    def test_number_in_cue_cannot_steal_another_rows_action(self):
+        from skill_judge import verify_rendered
+        labels={1:[('R2','q','physics')],2:[('V1','d','code')]}
+        verify_rendered('11 subject = R2q.physics\n2 sees a\nmistake = V1d.code',labels)
+        verify_rendered('1 a = b = R2q.physics\n2 sees a mistake = V1d.code\n',labels)
+        for text in ('1 cue = R2q.physics\n2 cue = D1q.code',
+                     '1 cue = V1d.code\n2 cue = R2q.physics',
+                     '1 cue = R2q.physics\n2 cue = V1d.code\n3 invalid = C1c.none'):
+            with self.assertRaises(ValueError):
+                verify_rendered(text,labels)
