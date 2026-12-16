@@ -74,6 +74,11 @@ async function run(){
     await p.locator('#unsealed').waitFor();
     assert.ok((await p.locator('#unsealed').textContent()).includes('🌈 <style>not markup</style>'));
     assert.equal(await p.locator('#unsealed style').count(),0);
+    const reveal=p.getByRole('button',{name:'Research · statement'});
+    await reveal.click();
+    assert.equal(await p.locator('#unsealed mark').textContent(),'refraction');
+    await reveal.click();
+    assert.equal(await p.locator('#unsealed mark').count(),0);
     await p.getByRole('button',{name:'Clear loaded text'}).click();
     assert.equal(await p.locator('#unsealed').count(),0);
   }

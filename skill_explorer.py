@@ -28,6 +28,21 @@ def seals(row):
     return [encoded(row['bodyKey']),encoded(responses),encoded(row['reading'].get('displayDigest'))]
 
 
+def pointers(row):
+    """Only offset pairs from this verified index can select private evidence."""
+    out=[]
+    for reason in row['attribution']:
+        span=reason.get('unit')
+        cue=reason.get('clause')
+        if span:
+            out.append([*span,'statement'])
+        elif cue:
+            out.append([cue[1],cue[2],'cue'])
+        else:
+            out.append(None)
+    return out if any(out) else None
+
+
 def render(index,config):
     inv.validate(index)
     script=Path(__file__).resolve().with_name('second_brain.py')
@@ -57,7 +72,7 @@ def render(index,config):
                      run.get('turn'),child,run.get('archiveCount',r['replyCount'])-r['replyCount'],
                      [slots[r['previous'][0]],r['previous'][1]] if r.get('previous') else None,
                      r.get('primary'),r.get('contextual'),r.get('actorChecks'),seals(r),
-                     inv.mention_group(r) if r['inputKind']=='text' else None])
+                     inv.mention_group(r) if r['inputKind']=='text' else None,pointers(r)])
     topics={k:{'topic':v['topic'],'area':v['area'] if k!='other' else None}
             for k,v in rules.SUBJECTS.items()}
     topics['none']=dict(topic='Subject not specified',area=None)

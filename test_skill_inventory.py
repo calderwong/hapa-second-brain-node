@@ -71,6 +71,7 @@ def explorer_fixture():
     import skill_readings
     doc,_=fixture()
     row=next(r for r in doc['rows'] if 'R2q.physics' in r['tags'])
+    row['attribution'][row['tags'].index('R2q.physics')]['unit']=[9,19]
     row['reading']=inv.lineage([skill_readings.Note('sol','synthetic','prism',
                                  '🌈 <style>not markup</style>',basis='linked')])
     return doc
