@@ -190,7 +190,7 @@ def select_tags(row,family=None,code=None,role=None,topic=None,area=None):
     return [tag for tag in row['tags'] for f,c,r,t in [rules.parsed(tag)]
             if (not family or f==family) and (not code or c==code)
             and (not role or role==vocab.ROLES[r]) and (not topic or t==topic)
-            and (not area or vocab.SUBJECTS.get(t,{}).get('area')==area)]
+            and (not area or ('general' if t in ('none','other') else vocab.SUBJECTS[t]['area'])==area)]
 
 
 def summary(row):
@@ -294,3 +294,44 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
     return dict(edition=index['edition'],total=len(result),conversations=len(threads),dated=dated,
                 undated=len(result)-dated,offset=offset,next=(
                     offset+limit if offset+limit<len(result) else None),hits=hits)
+
+
+def from_selection(index,selection,**filters):
+    """Apply a public map selection to this exact private edition, without an external resolver."""
+    if (not isinstance(selection,str) or len(selection)>240 or
+            not re.fullmatch(r'hpt1:[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+){6}',selection)):
+        raise ValueError('invalid_map_selection')
+    _,family,role,area,topic,relation,n,edition=selection.split(':')
+    if not re.fullmatch('[0-9a-f]{64}',edition) or edition!=index['edition']:
+        raise ValueError('different_map_edition')
+    actions=set(vocab.TRACK)-{'coordinate','unresolved'}
+    if (family not in actions or role not in ('all','q','d','r') or
+            area not in {'all','general',*(v['area'] for v in vocab.SUBJECTS.values())} or
+            topic not in ({'all',*vocab.SUBJECTS}-{'other'}) or
+            (area!='all' and topic!='all') or not re.fullmatch(r'0|[1-9][0-9]{0,8}',n)):
+        raise ValueError('invalid_map_selection')
+    args={'family':family}
+    for k in ('limit','offset','order'):
+        if k in filters:
+            args[k]=filters.pop(k)
+    if (filters.pop('side','any')!='any' or filters.pop('match','all')!='all' or
+            any(x is not None and x is not False for x in filters.values())):
+        raise ValueError('use_map_selection_without_extra_filters')
+    if area!='all':
+        args['area']=area
+    if topic!='all':
+        args['topic']=topic
+    if role!='all':
+        args['role']=vocab.ROLES[role]
+    if relation!='all':
+        mode,_,other=relation.partition('-')
+        if (other not in actions or area!='all' or topic!='all' or
+                mode not in ('then','same','also') or mode=='also' and
+                (role!='all' or other==family)):
+            raise ValueError('invalid_map_relation')
+        args['also' if mode=='also' else 'then']=other
+        args['same_subject']=mode=='same'
+    result=lookup(index,**args)
+    if result['total']!=int(n):
+        raise ValueError('map_selection_count_mismatch')
+    return dict(result,selection=selection)

@@ -89,8 +89,9 @@ footer p{max-width:82ch;font-size:14px;color:var(--soft)}
 <label>Calder’s part<select id="role"></select></label>
 <label>Chakra<select id="area"></select></label>
 <label>Subject<select id="subject"></select></label>
-<label>Find by tag, ID or project key<input id="search" type="search" placeholder="Physics, SOL, 202610…"></label>
+<label>Tag, turn ID, project or map filter<input id="search" type="search" placeholder="Search or paste a map filter" spellcheck="false"></label>
 </div>
+<div id="selectionStatus" role="status" class="small"></div>
 <details id="more"><summary>Follow-up activity, shared inputs, dates, subactions and sources</summary>
 <div class="filters">
 <label>Also on this input<select id="also" title="Choose an activity above first. Role and subject apply to that activity."></select></label>
@@ -115,6 +116,7 @@ footer p{max-width:82ch;font-size:14px;color:var(--soft)}
 <aside aria-label="Selected turn" id="inspect" tabindex="-1"></aside>
 </main>
 <footer><details><summary>How to read an ID and the counts</summary>
+<p>In the Living résumé, choose a skill or an activity and expand “Find original inputs”. Paste its filter into the search field here. This works offline. The edition and the input count must both match. The filter cannot open any source on its own.</p>
 <p>IDs start with the human input time in UTC. A tilde means the recorded time is the start of the source interval. UNDATED keeps the source sequence when available. Each suffix points to a single human occurrence. A corrected timestamp can change the display ID while the earlier ID remains usable.</p>
 <p>Use “Followed by” to find a second activity in the next five recorded inputs on a source path. A branch can have several continuations. Each starting input counts once. A later request can show how an idea developed. Timing alone cannot establish that one event caused the next.</p>
 <p>Codex runs may include several human inputs. Open the run details to isolate them. Each input keeps only its own response window. A later run needs an explicit link back to the input’s run to supply a reply.</p>
@@ -133,12 +135,12 @@ const basis={'recorded-product':'recorded product','recorded-model-family':'reco
 const roles={q:'Asked',d:'Demonstrated',r:'Reported',c:'Context'},states={
  'later-run-only':'Later run only','linked':'Linked reply','no-visible-text':'No visible reply','nonterminal':'No closing event','partial':'Partial reply','open':'Turn in progress'};
 const label=f=>f[0].toUpperCase()+f.slice(1),support={'actor-reading':'Human role check','actor+clause':'Role check and human phrase','review-observation':'Result compared with expectation','direct-command':'Explicit instruction','both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
-const areas=Object.values(db.topics).map(x=>x.area).filter(Boolean);
+const areas=Object.values(db.topics).map(x=>x.area||'general');
 function options(k,all,arr){const select=$(k),prev=select.value;select.replaceChildren(new Option(all,''));for(const [key,name] of arr)select.append(new Option(name,key));if(Array.from(select.options).some(o=>o.value===prev))select.value=prev}
 const unique=arr=>[...new Set(arr)].sort(),byName=(a,b)=>a[1].localeCompare(b[1]);
 const data=db.rows.map(([id,thread,pos,length,raw,state,parts,words,replyWords,reading,time,agentFrom,source,projects,type,cards,finals,comments,aliases,run,children,excluded,previous,first,later,actor,seals,mention,points])=>{
  const [stamp,agent,model,harness]=id.split('-');
- const tags=raw.map(v=>{const [a,key]=v.split('.'),code=a.slice(0,2),role=a[2],[family,desc]=db.codes[code],topic=db.topics[key];return {code,role,family,desc,key,subject:topic.topic,area:topic.area}});
+ const tags=raw.map(v=>{const [a,key]=v.split('.'),code=a.slice(0,2),role=a[2],[family,desc]=db.codes[code],topic=db.topics[key];return {code,role,family,desc,key,subject:topic.topic,area:topic.area||'general'}});
  const day=stamp.startsWith('UNDATED')?'':stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
  const hour=day?stamp.slice(9,11)+':'+stamp.slice(11,13)+':'+stamp.slice(13,15)+(time==='interval'?'~':''):'';
  const keys=projects.map(i=>db.projects[i]),search=[id,run||'',...aliases,...keys,...tags.flatMap(t=>[t.code,t.family,t.desc,t.key,t.subject])].join(' ').toLowerCase();
@@ -169,21 +171,55 @@ options('activity','All activities',Object.keys(db.families).map(k=>[k,label(k)]
 options('also','Any combination',Object.entries(db.families).filter(([key])=>!['coordinate','unresolved'].includes(key)));
 options('then','Any follow-up',Object.entries(db.families).filter(([key])=>!['coordinate','unresolved'].includes(key)));
 options('role','Any part',Object.entries(roles));
-options('area','Any Chakra',unique(areas).map(k=>[k,k]));
+options('area','Any Chakra',unique(areas).map(k=>[k,k==='general'?'No named subject':k]));
 options('project','Any project',unique(data.flatMap(x=>x.keys)).map(k=>[k,k]));
 for(const k of ['agent','model','harness'])options(k,'All codes',unique(data.map(r=>r[k])).map(i=>[i,i+' · '+(db.legend[k][i]||'Unspecified')]));
 options('state','All responses',Object.entries(states));
 options('reading','Any prior reading',unique(data.flatMap(r=>r.reading)).map(x=>[x,label(x)]));
 options('time','Any time',unique(data.map(r=>r.time)).map(x=>[x,label(x)]));
 function groups(){
- options('subject','All subjects',Object.entries(db.topics).filter(([k,v])=>!$('area').value||v.area===$('area').value).map(([k,v])=>[k,v.topic]).sort(byName));
+ options('subject','All subjects',Object.entries(db.topics).filter(([k,v])=>!$('area').value||(v.area||'general')===$('area').value).map(([k,v])=>[k,v.topic]).sort(byName));
  options('code','All subactions',Object.entries(db.codes).filter(([k,[f]])=>!$('activity').value||f===$('activity').value).map(([k,[f,t]])=>[k,k+' · '+t]));
 }
 groups();
 let thread=null,page=0,visible=[],selected=null,messages=new Map(),restore=null;
 const size=16,keys=['activity','role','area','subject','code','mention','project','harness','agent','model','state','reading','time','from','to','search','also','then','narrow'];
 function clear(set={}){for(const k of keys)$(k).value='';groups();for(const k of keys)$(k).value=set[k]||'';groups()}
+function importSelection(value){
+ // Read literal facets only. A pasted selection can neither launch a reader
+ // nor open a file, a URL or another edition.
+ const token=value.trim(),warn=s=>{$('selectionStatus').textContent=s+' Previous results remain on screen.'};
+ if(token.length>240||!/^hpt1:[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+){6}$/.test(token))return warn('Check the complete map filter.');
+ const [,family,role,area,subject,relation,qty,edition]=token.split(':');
+ if(edition!==db.edition)return warn('This map filter belongs to a different edition.');
+ const active=f=>own(db.families,f)&&!['coordinate','unresolved'].includes(f);
+ const q={activity:family,role:role==='all'?'':role,area:area==='all'?'':area,
+   subject:subject==='all'?'':subject,then:'',also:'',narrow:''};
+ if(!active(family)||!['all','d','r','q'].includes(role)||(q.area&&!areas.includes(q.area))||
+    (q.subject&&(!own(db.topics,q.subject)||['none','other'].includes(q.subject)))||
+    q.area&&q.subject||!/^(0|[1-9][0-9]{0,8})$/.test(qty))return warn('That skill filter is unavailable.');
+ if(relation!=='all'){
+  const match=/^(then|same|also)-([a-z]+)$/.exec(relation);
+  if(!match||!active(match[2])||q.area||q.subject||
+      match[1]==='also'&&(q.role||match[2]===family))return warn('That activity combination is unavailable.');
+  q[match[1]==='also'?'also':'then']=match[2];
+  if(match[1]==='same')q.narrow='same'
+ }
+ const n=data.filter(r=>{
+  const tags=matchingTags(r,q);
+  return tags.length&&(!q.also||r.tags.some(x=>x.family===q.also))&&(!q.then||laterActivity(r,q,tags))
+ }).length;
+ if(n!==Number(qty))return warn('The input count differs from the selection on the map.');
+ selected=thread=restore=null;
+ clear(q);$('more').open=!!(q.then||q.also);view();
+ $('selectionStatus').textContent='Matched the map edition and all '+unit(n,'input')+'. You can refine these filters.'
+}
+function matchingTags(r,q){
+ return r.tags.filter(t=>(!q.activity||t.family===q.activity)&&(!q.role||t.role===q.role)&&(!q.area||t.area===q.area)&&
+      (!q.subject||t.key===q.subject)&&(!q.code||t.code===q.code))
+}
 function view(){
+ $('selectionStatus').textContent='';
  groups();const q=Object.fromEntries(keys.map(k=>[k,$(k).value]));const terms=q.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
  $('narrow').disabled=!q.then;
  $('also').disabled=!q.activity;
@@ -195,8 +231,7 @@ function view(){
   if(thread!=null&&r.thread!==thread||q.project&&!r.keys.includes(q.project)||q.reading&&!r.reading.includes(q.reading))return false;
   if((q.from||q.to)&&(!r.day||q.from&&r.day<q.from||q.to&&r.day>q.to))return false;
   if(!terms.every(t=>r.search.includes(t)))return false;
-  const matched=r.tags.filter(t=>(!q.activity||t.family===q.activity)&&(!q.role||t.role===q.role)&&(!q.area||t.area===q.area)&&
-      (!q.subject||t.key===q.subject)&&(!q.code||t.code===q.code));
+  const matched=matchingTags(r,q);
   if(!matched.length||q.also&&!r.tags.some(t=>t.family===q.also))return false;
   if(q.then)r.follow=laterActivity(r,q,matched);
   return !q.then||!!r.follow
@@ -239,7 +274,10 @@ function flip(n){page+=n;selected=visible[page*size];draw();detail();$('results'
 function reset(){selected=thread=restore=null;clear();view()}
 $('clear').onclick=reset;
 $('threadClose').onclick=()=>{thread=null;clear(restore||{});view();restore=null};
-for(const k of keys)$(k).addEventListener(k==='search'?'input':'change',()=>{selected=null;view()});
+for(const k of keys)$(k).addEventListener(k==='search'?'input':'change',()=>{
+ if(k==='search'&&$('search').value.trim().startsWith('hpt1:'))return importSelection($('search').value);
+ selected=null;view()
+});
 async function copy(text,reference){
  try{await navigator.clipboard.writeText(text);$('message').textContent='Copied.'}
  catch{const r=document.createRange();r.selectNodeContents(reference);const s=window.getSelection();s.removeAllRanges();s.addRange(r);$('message').textContent='Selected below. Use your copy shortcut.'}

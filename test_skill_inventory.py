@@ -280,3 +280,33 @@ class Inventory(TestCase):
                           revision=r['revision'],append=True,head=applied['review']['id'])
             self.assertTrue(cancel['recorded'])
             self.assertEqual(len(cfg['corrections'].read_text().splitlines()),2)
+
+class MapSelection(TestCase):
+    def test_activity_subject_role_paths_and_counts(self):
+        import skill_find
+        doc,_=fixture()
+        first,second=sorted([r for r in doc['rows'] if 'optics' in r['projects']],key=lambda r:r['position'])
+        second['previous']=[first['occurrence'],'native-parent']
+        for spec in ('research:q:all:physics:all:1','research:all:Mind:all:all:1',
+                     'research:all:all:all:all:2','research:all:all:all:also-explain:1',
+                     'research:q:all:all:then-review:1','research:q:all:all:same-review:1',
+                     'research:q:all:all:same-generate:0','review:d:World:all:all:1','decide:d:general:all:all:1'):
+            token='hpt1:'+spec+':'+doc['edition']
+            res=skill_find.from_selection(doc,token,order='earliest',offset=0,limit=1)
+            self.assertEqual(res['total'],int(spec[-1]))
+            self.assertLessEqual(len(res['hits']),1)
+        first['tags']=['R2q.other']
+        res=skill_find.from_selection(doc,'hpt1:research:q:Mind:all:all:1:'+doc['edition'])
+        self.assertNotIn(first['id'],[e['id'] for e in res['hits']])
+
+    def test_no_unchecked_filter_changes(self):
+        import skill_find
+        doc,_=fixture()
+        token='hpt1:research:q:all:physics:all:1:'+doc['edition']
+        for s in [token[:-1]+'f',token.replace('physics','other'),token.replace(':all:',':Mind:'),
+                  token.replace(':1:',':3:'),token.replace('research','../research'),
+                  token.replace(':physics:all',':physics:then-build'),token+' ',token+';echo']:
+            with self.assertRaises(ValueError):
+                skill_find.from_selection(doc,s)
+        with self.assertRaisesRegex(ValueError,'without_extra_filters'):
+            skill_find.from_selection(doc,token,query='extra')

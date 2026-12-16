@@ -266,6 +266,9 @@ def dispatch(args):
         filters=vars(args).copy()
         for key in ('config','cmd','operation'):
             filters.pop(key,None)
+        selection=filters.pop('selection',None)
+        if selection is not None:
+            return find.from_selection(index,selection,**filters)
         terms=find.term_file(cfg,index,head) if args.query else None
         return find.lookup(index,terms=terms,**filters)
     if args.operation=='show':
@@ -342,6 +345,7 @@ def register(parent):
     for name in ('query','project','harness','agent','model','source','status','thread','near','since','until'):
         search.add_argument('--'+name)
     search.add_argument('--run',help='Exact native Codex run ID. One run can have multiple human inputs.')
+    search.add_argument('--selection',help='Exact filter copied from the Hapa skill tree. Accepts pagination and sort options only.')
     search.add_argument('--family',choices=rules.TRACK)
     search.add_argument('--mention',choices=('inputs','responses','other'),
                         help='Project named in the input, only in a linked reply, or no project matched. Text inputs only.')
@@ -354,7 +358,7 @@ def register(parent):
     search.add_argument('--code',choices=rules.CODES)
     search.add_argument('--role',choices=rules.ROLES.values())
     search.add_argument('--topic',choices=sorted({'none',*rules.SUBJECTS}))
-    search.add_argument('--area',choices=sorted({v['area'] for v in rules.SUBJECTS.values()}))
+    search.add_argument('--area',choices=sorted({'general'}|{v['area'] for v in rules.SUBJECTS.values()}))
     search.add_argument('--side',choices=['any',*find.TIER],default='any')
     search.add_argument('--match',choices=['all','any'],default='all')
     search.add_argument('--order',choices=['earliest','recent'],default='recent')

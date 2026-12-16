@@ -26,6 +26,24 @@ async function run(){
   await within();
   if(mode==='fixture'){
     assert.equal(all,7);
+    const filter=spec=>p.locator('#search').fill('hpt1:'+spec+':'+'a'.repeat(64));
+    await filter('research:q:all:physics:all:1');
+    assert.equal(await amount(),1);
+    assert.equal(await p.locator('#subject').inputValue(),'physics');
+    await filter('research:q:all:all:same-review:1');
+    assert.equal(await p.locator('#then').inputValue(),'review');
+    assert.equal(await p.locator('#narrow').inputValue(),'same');
+    await filter('research:all:all:all:also-explain:1');
+    assert.equal(await p.locator('#also').inputValue(),'explain');
+    await filter('research:q:Mind:all:all:1');
+    assert.equal(await p.locator('#area').inputValue(),'Mind');
+    await filter('research:q:all:physics:all:2');
+    assert.equal(await amount(),1);
+    assert.match(await p.locator('#selectionStatus').textContent(),/input count differs/);
+    await p.locator('#search').fill('hpt1:research:q:all:physics:all:1:'+'b'.repeat(64));
+    assert.match(await p.locator('#selectionStatus').textContent(),/different edition/);
+    assert.equal(await p.locator('#area').inputValue(),'Mind');
+    await p.locator('#clear').click();
     if(out)await p.screenshot({path:out+'-desktop.jpg',quality:76});
   }else{
     assert.ok(all>100);
