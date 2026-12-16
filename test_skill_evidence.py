@@ -71,3 +71,14 @@ class Attribution(TestCase):
     def test_never_claim_an_action_from_an_embedded_task(self):
         tags,*_=classify('> Please deploy this site to production.', ['C1c.none'], ['C1c.none'], ['B4q'])
         self.assertEqual(tags,['C1c.none'])
+
+    def test_assignment_cannot_become_a_completed_inspection(self):
+        tags,why,*_=classify('Can you assess the gaps between the reports?',
+             ['R1q.code'],['R1q.code'],['V5d'])
+        self.assertIn('V5q.code',tags)
+        self.assertEqual(why[tags.index('V5q.code')]['actorCheck'],'activity')
+        self.assertNotIn('V5d.code',tags)
+        tags,*_=classify('If the versions differ, figure out how to sync them.',
+             ['R2q.code'],['S2q.code'],['V2d'])
+        self.assertIn('S2q.code',tags)
+        self.assertNotIn('V2d.code',tags)

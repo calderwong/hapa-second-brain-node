@@ -12,6 +12,7 @@ if __name__=='__main__':
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 import skill_intent as intent
+import skill_focus as focus
 import skill_mine as first
 import skill_study as study
 import skill_scaffold as sc
@@ -25,16 +26,16 @@ def folder(target):
     return target/('verbs-'+intent.version()[:14])
 
 
-def load(folder):
+def load(folder,reader=intent):
     found={}
     if folder.is_symlink():
         raise ValueError('intent_root')
-    version=intent.version()
+    version=reader.version()
     for p in sorted(folder.glob('*.json')):
         if p.is_symlink() or p.stat().st_size>128*1024:
             raise ValueError('intent_file')
         doc=json.loads(p.read_bytes())
-        if (doc['schema']!=intent.SCHEMA or doc['run']!=version or p.stem!=doc['window'] or
+        if (doc['schema']!=reader.SCHEMA or doc['run']!=version or p.stem!=doc['window'] or
                 doc['seal']!=sha(compact({k:v for k,v in doc.items() if k!='seal'}))):
             raise ValueError('intent_receipt')
         for r in doc['rows']:
@@ -64,11 +65,11 @@ def cases(ed):
             yield v,row,bound,a,b
 
 
-def plan(ed,target):
-    journal=load(folder(target))
+def plan(ed,target,*,spans=False):
+    journal=load(focus.folder(target),focus) if spans else load(folder(target))
     done=defaultdict(list)
     gaps=[]
-    for task in cases(ed):
+    for task in (focus.cases(ed) if spans else cases(ed)):
         v,row,bound,a,b=task
         prior=journal.get((v.ref,bound))
         if prior is None:
@@ -78,12 +79,16 @@ def plan(ed,target):
                     prior['body']!=sha(v.request[a:b])):
                 raise ValueError('intent_source_mismatch')
             done[v.ref].append(prior)
+    for rows in done.values():
+        rows.sort(key=lambda r:(r['a'],r['b']))
     return done,gaps
 
 
-def aligned(ed,target):
-    done,gaps=plan(ed,target)
-    if gaps or set(done)!=set(study.human_sources(ed)):
+def aligned(ed,target,*,spans=False):
+    done,gaps=plan(ed,target,spans=spans)
+    if spans and gaps:
+        raise ValueError('finish_sentence_reading')
+    if not spans and (gaps or set(done)!=set(study.human_sources(ed))):
         raise ValueError('finish_human_role_reading')
     return done
 
@@ -103,20 +108,20 @@ def batches(tasks):
         yield buf
 
 
-def prepare(engine,batch):
+def prepare(engine,batch,reader=intent):
     try:
-        t=engine.prepare(dict(rows=[[n,p[1]] for n,p in enumerate(batch,1)]),intent.PROMPT)
+        t=engine.prepare(dict(rows=[[n,p[1]] for n,p in enumerate(batch,1)]),reader.PROMPT)
     except ValueError:
         if len(batch)==1:
             raise ValueError('oversize_human_intent_segment')
         mid=len(batch)//2
-        yield from prepare(engine,batch[:mid])
-        yield from prepare(engine,batch[mid:])
+        yield from prepare(engine,batch[:mid],reader)
+        yield from prepare(engine,batch[mid:],reader)
     else:
         yield batch,t
 
 
-def run(cfg,seconds,*,limit=None,selection=None):
+def run(cfg,seconds,*,limit=None,selection=None,spans=False):
     import skill_inventory as inv
     target=cfg['target']
     stop=target/'STOP'
@@ -124,8 +129,9 @@ def run(cfg,seconds,*,limit=None,selection=None):
         raise ValueError('owner_hold')
     if limit is not None and limit<1:
         raise ValueError('intent_limit')
-    version=intent.version()
-    path=folder(target)
+    reader=focus if spans else intent
+    version=reader.version()
+    path=focus.folder(target) if spans else folder(target)
     lock=study.datasets(target)['human']/'lock'
     if path.is_symlink() or lock.parent.is_symlink() or not lock.exists():
         raise ValueError('expected_owner_journal')
@@ -138,7 +144,7 @@ def run(cfg,seconds,*,limit=None,selection=None):
     with lock.open('a') as owner:
         fcntl.flock(owner.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
         ed=sc.load(cfg,aligned=True,summaries=False)
-        completed,gaps=plan(ed,target)
+        completed,gaps=plan(ed,target,spans=spans)
         if selection:
             chosen_file=target/'scope-verbs.private.json'
             inv.owner_file(chosen_file)
@@ -156,8 +162,8 @@ def run(cfg,seconds,*,limit=None,selection=None):
             raise ValueError('private_workspace_limit')
         engine=prepare_model(cfg['harness'])
         lex=intent.Lexicon(engine.tok,engine.mx,cues=True)
-        for batch in batches(gaps):
-            for rows,tokens in prepare(engine,batch):
+        for batch in (focus.batches(gaps) if spans else batches(gaps)):
+            for rows,tokens in prepare(engine,batch,reader):
                 if (stop.exists() or time.monotonic()+98>=end or
                         (limit is not None and state['windows']>=limit)):
                     study.metadata(dict(state,complete=False))
@@ -168,14 +174,14 @@ def run(cfg,seconds,*,limit=None,selection=None):
                 entries=[dict(ref=v.ref,digest=v.digest,context=bound,
                          a=a,b=b,body=sha(v.request[a:b]),labels=labels)
                          for (v,_,bound,a,b),labels in zip(rows,output,strict=True)]
-                doc=dict(schema=intent.SCHEMA,run=version,window=win,rows=entries,
+                doc=dict(schema=reader.SCHEMA,run=version,window=win,rows=entries,
                          measurements=stats,at=first.now(),prompt=digest)
                 first.sealed(path,doc)
                 state.update(windows=1,parts=len(rows),tokens=stats['generated'],prompt=stats['prompt'])
                 if state['windows']==1 or state['windows']%25==0:
                     study.metadata(state)
         if not selection:
-            aligned(ed,target)
+            aligned(ed,target,spans=spans)
         study.metadata(dict(state,complete=not selection,selection=selection))
 
 
@@ -185,6 +191,7 @@ if __name__=='__main__':
     p.add_argument('--seconds',type=int,choices=range(300,21601),metavar='300..21600',default=21600)
     p.add_argument('--max-windows',type=int)
     p.add_argument('--controls',action='store_true',help='Limit to a bounded owner list of exact input IDs')
+    p.add_argument('--spans',action='store_true',help='Independently read short statements in multi-part inputs')
     args=p.parse_args()
     os.umask(0o077)
-    run(sc.configuration(args.config),args.seconds,limit=args.max_windows,selection=args.controls)
+    run(sc.configuration(args.config),args.seconds,limit=args.max_windows,selection=args.controls,spans=args.spans)

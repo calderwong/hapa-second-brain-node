@@ -12,7 +12,7 @@ import skill_actions as cue
 import skill_rubric as vocab
 from skill_intent import validate
 
-REVISION='hapa.role-bound-actions/2'
+REVISION='hapa.role-bound-actions/3'
 
 
 def actions(records,spans):
@@ -208,6 +208,15 @@ def reconcile(v,segments,context,acts,notes,review,records):
             actor=options[0]
             if mode=='r' and mode not in anchored and mode not in modes and not rules.SPEAKER.search(text):
                 continue
+            if mode=='d' and family=='review' and mode not in anchored and mode not in modes:
+                # A single verb reading cannot turn an unperformed inspection
+                # or conditional scenario into a critique. If the input
+                # contains a direct request, retain the review as an ask.
+                if 'q' in anchored and not rules.QUOTED.search(v.request):
+                    chosen=actor[:2]+'q'
+                    break
+                if (not modes or 'q' in modes) and not rules.DIRECT_REVIEW.search(text):
+                    continue
             if mode=='d' and family in ('build','sync','debug','apply','generate','plan','map'):
                 # The action must be observable in the writing. Credit for
                 # delivery or running an operation cannot follow a direction.
@@ -246,8 +255,11 @@ def reconcile(v,segments,context,acts,notes,review,records):
         tag=code+role+'.'+topic
         counts=int(bool(p))+int(bool(c))+int(bool(chosen))
         score=counts*4+2*int(role in anchored)+int(bool(local))
-        if chosen and chosen[2]==role:
+        if chosen and chosen in checks and chosen[2]==role:
             score+=1
+        if not p and not c and not local:
+            # A lone verb hypothesis cannot displace a whole-message reading.
+            score=min(score,2)
         if role=='d' and family in ('review','decide','design'):
             score+=1
         if basis.get('support')=='inquiry+teaching':
