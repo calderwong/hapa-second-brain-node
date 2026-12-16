@@ -72,6 +72,13 @@ async function run(){
   await p.locator('#clear').click();
   await p.locator('#activity').selectOption('research');
   await p.locator('#more summary').click();await within();
+  await p.locator('#also').selectOption('explain');
+  const simultaneous=await amount();
+  if(mode==='fixture')assert.equal(simultaneous,1);
+  else assert.ok(simultaneous>0&&simultaneous<=research);
+  assert.ok(await p.locator('#also option[value=research]').evaluate(e=>e.disabled&&e.matches(':disabled')));
+  await p.locator('#also').selectOption('');
+  assert.equal(await amount(),research);
   await p.locator('#then').selectOption(mode==='fixture'?'review':'build');
   await p.locator('#narrow').selectOption('same');
   assert.ok(await amount()>0);
@@ -87,7 +94,7 @@ async function run(){
   await within();
   assert.equal(errors.length,0);
   assert.equal(network,0);
-  console.log(JSON.stringify({mode,all,research,keyboardAndPhoneLayout:true,thread:true,followUp:true,id:true,network,errors}));
+  console.log(JSON.stringify({mode,all,research,simultaneous,keyboardAndPhoneLayout:true,thread:true,followUp:true,id:true,network,errors}));
 }
 const kill=setTimeout(()=>{if(browser)browser.close().catch(()=>{})},52000);
 run().catch(e=>{console.error(e.name+' at '+e.stack.split('\n').find(l=>l.includes('check_skill_explorer.cjs')));process.exitCode=1})

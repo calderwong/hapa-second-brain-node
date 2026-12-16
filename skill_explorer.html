@@ -88,8 +88,9 @@ footer p{max-width:82ch;font-size:14px;color:var(--soft)}
 <label>Subject<select id="subject"></select></label>
 <label>Find by tag, ID or project key<input id="search" type="search" placeholder="Physics, SOL, 202610…"></label>
 </div>
-<details id="more"><summary>Follow-up activity, subactions, dates, sources and response filters</summary>
+<details id="more"><summary>Follow-up activity, shared inputs, dates, subactions and sources</summary>
 <div class="filters">
+<label>Also on this input<select id="also" title="Choose an activity above first. Role and subject apply to that activity."></select></label>
 <label>Followed by<select id="then"></select></label>
 <label>Next subject<select id="narrow"><option value="">Any subject</option><option value="same">Same named subject</option></select></label>
 <label>Specific action<select id="code"></select></label>
@@ -161,6 +162,7 @@ metric(data.filter(r=>r.type!=='text').length,'Other inputs');
 metric(new Set(data.map(r=>r.thread)).size,'Conversations');
 $('edition').textContent='Through '+db.through.slice(0,10)+' UTC · Edition '+db.edition.slice(0,16);
 options('activity','All activities',Object.keys(db.families).map(k=>[k,label(k)]));
+options('also','Any combination',Object.entries(db.families).filter(([key])=>!['coordinate','unresolved'].includes(key)));
 options('then','Any follow-up',Object.entries(db.families).filter(([key])=>!['coordinate','unresolved'].includes(key)));
 options('role','Any part',Object.entries(roles));
 options('area','Any Chakra',unique(areas).map(k=>[k,k]));
@@ -175,11 +177,14 @@ function groups(){
 }
 groups();
 let thread=null,page=0,visible=[],selected=null,messages=new Map(),restore=null;
-const size=16,keys=['activity','role','area','subject','code','project','harness','agent','model','state','reading','time','from','to','search','then','narrow'];
+const size=16,keys=['activity','role','area','subject','code','project','harness','agent','model','state','reading','time','from','to','search','also','then','narrow'];
 function clear(set={}){for(const k of keys)$(k).value='';groups();for(const k of keys)$(k).value=set[k]||'';groups()}
 function view(){
  groups();const q=Object.fromEntries(keys.map(k=>[k,$(k).value]));const terms=q.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
  $('narrow').disabled=!q.then;
+ $('also').disabled=!q.activity;
+ for(const opt of $('also').options)opt.disabled=!!q.activity&&opt.value===q.activity;
+ if(!q.activity||q.also===q.activity)$('also').value=q.also='';
  visible=data.filter(r=>{
   r.follow=null;
   for(const k of ['agent','model','time','state','harness'])if(q[k]&&r[k]!==q[k])return false;
@@ -188,7 +193,7 @@ function view(){
   if(!terms.every(t=>r.search.includes(t)))return false;
   const matched=r.tags.filter(t=>(!q.activity||t.family===q.activity)&&(!q.role||t.role===q.role)&&(!q.area||t.area===q.area)&&
       (!q.subject||t.key===q.subject)&&(!q.code||t.code===q.code));
-  if(!matched.length)return false;
+  if(!matched.length||q.also&&!r.tags.some(t=>t.family===q.also))return false;
   if(q.then)r.follow=laterActivity(r,q,matched);
   return !q.then||!!r.follow
  });

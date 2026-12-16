@@ -202,11 +202,14 @@ def summary(row):
 
 def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side='any',near=None,
            project=None,agent=None,model=None,harness=None,since=None,until=None,source=None,
-           status=None,order='recent',thread=None,run=None,then=None,same_subject=False, **facets):
+           status=None,order='recent',thread=None,run=None,also=None,then=None,same_subject=False, **facets):
     if not 1<=limit<=100 or offset<0:
         raise ValueError('bad_window')
     if project and project not in index['catalog']:
         raise ValueError('unknown_project')
+    if also and (also not in set(vocab.TRACK)-{'coordinate','unresolved'} or
+                 not facets.get('family') or also==facets['family']):
+        raise ValueError('distinct_activity_required')
     if same_subject and not then:
         raise ValueError('missing_next_activity')
     if then and then not in set(vocab.TRACK)-{'coordinate','unresolved'}:
@@ -245,7 +248,9 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
         if (since or until) and (not day or since and day<since or until and day>until):
             continue
         tags=select_tags(r,**facets)
-        if not tags:
+        # --also is an independent activity on this *same* human message.
+        # The starting tag alone supplies role, subject and follow-up facets.
+        if not tags or (also and not select_tags(r,family=also)):
             continue
         if then:
             subjects=({rules.parsed(t)[3] for t in rules.practice(tags)}-{'none','other'}

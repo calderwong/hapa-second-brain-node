@@ -342,6 +342,8 @@ def register(parent):
         search.add_argument('--'+name)
     search.add_argument('--run',help='Exact native Codex run ID. One run can have multiple human inputs.')
     search.add_argument('--family',choices=rules.TRACK)
+    search.add_argument('--also',choices=[f for f in rules.TRACK if f not in ('coordinate','unresolved')],
+                        help='Require another activity on the same input as --family. Other tag filters apply to --family.')
     search.add_argument('--then',choices=[f for f in rules.TRACK if f not in ('coordinate','unresolved')],
                         help='Find a follow-up within the next five inputs on this recorded path.')
     search.add_argument('--same-subject',action='store_true',

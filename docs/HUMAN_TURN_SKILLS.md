@@ -12,7 +12,9 @@ The private **Turn finder** opens as an ordinary offline HTML file. Search by ID
 
 ## Follow a line of learning
 
-In the private finder, set the first activity, then expand **Follow-up activity** and choose where you want the work to go next. Choose **Same named subject** to require a shared, identified subject on the two matching tags. Open a result to see the distance and the follow-up ID. **Include follow-up** prepares a single private request for both exchanges. **Follow this path** shows the direct predecessor and each recorded continuation. **Why these labels?** shows where the readings agree or differ.
+To find a combination on **one input**, choose a starting activity and use **Also on this input**. Selecting Research with Explain finds messages involving both. The role, subject and specific action apply to the first activity. The second can have a different role or subject.
+
+To find a sequence across **different inputs** in the private finder, set the first activity, then expand **Follow-up activity** and choose where you want the work to go next. Choose **Same named subject** to require a shared, identified subject on the two matching tags. Open a result to see the distance and the follow-up ID. **Include follow-up** prepares a single private request for both exchanges. **Follow this path** shows the direct predecessor and each recorded continuation. **Why these labels?** shows where the readings agree or differ.
 
 The public activity view answers a related aggregate question. Among the starting inputs that have another recorded input, how many lead to a selected activity in the next five positions? The second activity may be an ask, a report or something the writer does in the message. Count each starting input once per destination. A later build request following research can help locate useful context. It cannot prove the research caused the build, or that someone released the result.
 
@@ -56,6 +58,7 @@ python3 -B second_brain.py skill-turns --config "$CFG" find --family explain --t
 python3 -B second_brain.py skill-turns --config "$CFG" find --family review --role demonstrated
 python3 -B second_brain.py skill-turns --config "$CFG" find --side human --query "wave frequency"
 python3 -B second_brain.py skill-turns --config "$CFG" find --code R3 --since 2025-01-01 --until 2025-12-31
+python3 -B second_brain.py skill-turns --config "$CFG" find --family research --also build
 python3 -B second_brain.py skill-turns --config "$CFG" find --family research --then build --same-subject
 python3 -B second_brain.py skill-turns --config "$CFG" find --agent SOL --model G61 --harness CX
 python3 -B second_brain.py skill-turns --config "$CFG" find --near "$ID"

@@ -29,6 +29,20 @@ def graph():
 
 
 class Following(unittest.TestCase):
+    def test_shared_input_and_later_action_are_separate(self):
+        doc,rows,_=graph()
+        rows[0]['tags'][1]='E1d.math'
+        query=dict(family='research',role='asked',topic='physics',also='explain')
+        x=find.lookup(doc,**query)
+        self.assertEqual((x['total'],x['hits'][0]['id']),(1,rows[0]['id']))
+        self.assertEqual(find.lookup(doc,**query,then='build',same_subject=True)['total'],1)
+        self.assertEqual(find.lookup(doc,family='research',also='build')['total'],0)
+        self.assertEqual(find.lookup(doc,family='research',role='demonstrated',also='explain')['total'],0)
+        self.assertEqual(find.lookup(doc,family='research',topic='math',also='explain')['total'],0)
+        for invalid in (dict(also='review'),dict(family='review',also='review')):
+            with self.assertRaisesRegex(ValueError,'distinct_activity_required'):
+                find.lookup(doc,**invalid)
+
     def test_native_parent_beats_neighbor(self):
         doc,rows,ed=graph()
         by_source=paths.links(ed)
