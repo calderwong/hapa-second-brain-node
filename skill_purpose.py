@@ -18,7 +18,7 @@ import skill_scaffold as sc
 from skill_judge import prepare_model,sha,compact
 
 LIMIT=14400
-WIDTH=14
+WIDTH=9
 
 
 def folder(target):
@@ -56,7 +56,7 @@ def cases(ed):
                 row.update(opening=v.request[:360],continuation=True)
             elif v.structured:
                 row.update(choice=True)
-            elif ref in prior and len(v.request)<600:
+            elif ref in prior and len(v.request)<100:
                 before=prior[ref][0]
                 if before.request:
                     row['earlier']=study.before(before.request,360)
@@ -155,7 +155,7 @@ def run(cfg,seconds,*,limit=None,selection=None):
         if inv.size(target)+first.BUDGET>inv.MAX:
             raise ValueError('private_workspace_limit')
         engine=prepare_model(cfg['harness'])
-        lex=intent.Lexicon(engine.tok,engine.mx)
+        lex=intent.Lexicon(engine.tok,engine.mx,cues=True)
         for batch in batches(gaps):
             for rows,tokens in prepare(engine,batch):
                 if (stop.exists() or time.monotonic()+98>=end or

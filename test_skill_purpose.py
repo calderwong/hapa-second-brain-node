@@ -87,3 +87,22 @@ class IntentTests(TestCase):
         after=next(x for x in purpose.cases(ed) if x[0]==later)
         self.assertEqual(after[1]['earlier'],'alpha')
         self.assertNotEqual(after[2],before[2])
+
+    def test_decoder_terminal_prefetch_and_rendered_text_must_agree(self):
+        import time
+        lex=intent.Lexicon(Alphabet(),None)
+        rendered='1 Did: none | Wants: learn compare | Reports: none'
+        mx=SimpleNamespace(reset_peak_memory=lambda:None,synchronize=lambda:None,get_peak_memory=lambda:0)
+        def simulate(prefetched,out):
+            def stream(*args,logits_processors,**kwargs):
+                processor=logits_processors[0]
+                tokens=lex.encode(rendered)
+                for t in [*tokens,*([0] if prefetched else [])]:
+                    processor.take(t)
+                yield SimpleNamespace(finish_reason='stop',text=out,generation_tokens=len(tokens))
+            engine=SimpleNamespace(model=None,tok=None,mx=mx,stream=stream)
+            return intent.classify(engine,lex,[1],1,time.monotonic()+120)[0]
+        for prefetch in (False,True):
+            self.assertEqual(simulate(prefetch,rendered),[['R2q','R3q']])
+            with self.assertRaisesRegex(ValueError,'tokens_and_rendered'):
+                simulate(prefetch,rendered.replace('learn','implement'))
