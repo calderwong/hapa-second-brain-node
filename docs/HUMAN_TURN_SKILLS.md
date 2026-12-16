@@ -75,6 +75,10 @@ python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" --replies --no
 
 ## Refresh after a new import
 
+Run `python3 -B second_brain.py skill-turns --config "$CFG" coverage` to reconcile a source boundary with the saved readings. This opens the sources and can create or reuse the local manifest and receipt caches. It starts no inference, ingestion service or scheduled work. For an existing edition `info` is the cheaper index-only route.
+
+Read `text`, `paired` and `referenceOnly` together. `humanComplete`, `contextComplete` and `roleComplete` count complete inputs. A long human message may have several pending parts. `allReadings` is the intersection across those passes. A zero here says nothing about how much the author did. `next` reports the missing pass or the build or verification step. The loaded inputs may have no linked text replies. Any external source gap remains a separate coverage issue.
+
 Use [the contribution procedure](CONTRIBUTION_REFRESH.md) for the original source, actor, registry and custody receipts. Do not replace the older personal report or refresh the production DB just to reclassify it. Use an owner-approved directory outside version control with permissions 0700, files 0600. The reader uses the registered database read-only and rechecks the ledger's hold policy. The master archive stays at its existing location. Keep the local derived bundle, postings, model receipts, temporary files and projections within the declared task budget.
 
 The manifest contains absolute paths. It contains no tokens.

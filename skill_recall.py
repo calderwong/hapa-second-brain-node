@@ -257,24 +257,67 @@ def verify(cfg,index):
             'total':len(index['rows']),'complete':not fallback and successful['total']==len(index['rows'])}
 
 
-def resolve(cfg, index, row, *, replies=False, notes=False, source=None):
+def selected_text(cfg,index,rows,*,replies=False):
+    """Hydrate a sparse selection once, without fetching adjacent inputs.
+
+    A pair of results or an agent handoff with several IDs shares one owner
+    snapshot and at most one source traversal per required native prefix.
+    Every input and each selected reply must independently match its key.
+    """
+    if not 1<=len(rows)<=24 or len({r['occurrence'] for r in rows})!=len(rows):
+        raise ValueError('distinct_exact_inputs_required')
     pins=index['report']['sources']
     inv.approved(cfg,pins)
+    material={}
+    missing={}
+    used=0
+    def stage(row,text,answer,via):
+        nonlocal used
+        ref=row['occurrence']
+        prior=material.get(ref,(None,None,None))
+        for new,old in ((text,prior[0]),(answer,prior[1])):
+            if new is not None and old is None:
+                used+=len(new.encode('utf8'))
+        if used>32*inv.MIB:
+            raise ValueError('select_fewer_turns')
+        material[ref]=(text,answer,via)
+        if text is None or replies and row['paired'] and answer is None:
+            missing[ref]=row
+        else:
+            missing.pop(ref,None)
     with closing(cs.ro(cfg['database'])) as db,sr.gateway(cfg['registry']) as g:
         db.execute('BEGIN')
         if g.pin!=pins['policy']:
             raise ValueError('reevaluate_reading_policy')
-        text,answer=owner(db,g,row,replies)
-    via='owner'
-    need=replies and row['paired']
-    if text is None or (need and answer is None):
-        for pair in native_pairs(cfg,row,pins):
-            text,answer=restore(row,pair,text,answer,replies)
-            via='native'
-            if text is not None and (not need or answer is not None):
+        for row in rows:
+            stage(row,*owner(db,g,row,replies),'owner')
+    if missing:
+        for row,pair in selected_pairs(cfg,list(missing.values()),pins):
+            ref=row['occurrence']
+            if ref not in missing:
+                continue
+            text,answer,_=material[ref]
+            stage(row,*restore(row,pair,text,answer,replies),'native')
+            if not missing:
                 break
-    if text is None or (need and answer is None):
+    if missing:
         raise ValueError('original_revision_unavailable')
+    inv.approved(cfg,pins)
+    return material
+
+
+def resolve(cfg,index,row,*,replies=False,notes=False,source=None):
+    selected=selected_text(cfg,index,[row],replies=replies)
+    return packet(cfg,index,row,selected[row['occurrence']],replies=replies,notes=notes,source=source)
+
+
+def packet(cfg,index,row,materials,*,replies=False,notes=False,source=None):
+    pins=index['report']['sources']
+    text,answer,via=materials
+    need=replies and row['paired']
+    if text is None or cs.digest(text)!=row['bodyKey'] or need and (
+            answer is None or cs.digest(answer)!=row['responseHash']):
+        raise ValueError('unbound_text_or_reply')
     evidence=dict(schema='hapa.owner-turn/2',edition=index['edition'],id=row['id'],via=via,
                   actorBasis=row['agentBasis'],at=row['at'],timeBasis=row['timeBasis'],
                   agentCode=row['agentCode'],modelCode=row['modelCode'],harness=row['harness'],

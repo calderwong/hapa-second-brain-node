@@ -52,6 +52,72 @@ def ready(cfg):
         raise ValueError('owner_hold')
 
 
+def coverage(cfg):
+    """Reconcile receipts by current occurrence and body. No model or service launch."""
+    from collections import Counter,defaultdict
+    import skill_ids as ids
+    import skill_study as study
+    import skill_purpose as purpose
+    ready(cfg)
+    ed=sc.load(cfg,aligned=True)
+    cohort=study.human_sources(ed)
+    primary,pending=study.first_plan(ed,cfg['target'])
+    contextual,rest=study.second_plan(ed,cfg['target'])
+    actor,remaining=purpose.plan(ed,cfg['target'])
+    ready(cfg)
+    first=set(primary)-{task[1].ref for task in pending}
+    second=set(contextual)
+    third=set(actor)-{task[0].ref for task in remaining}
+    common=first&second&third
+    if (first|second|third)-cohort.keys():
+        raise ValueError('coverage_unknown_input')
+    channels=defaultdict(Counter)
+    clocks=Counter()
+    labels=Counter()
+    for ref,v in ed.items.items():
+        channel=channels[v.platform]
+        channel['positions']+=1
+        if v.input_kind!='text':
+            channel['referenceOnly']+=1
+            continue
+        if ref not in cohort:
+            raise ValueError('text_input_missing')
+        channel['text']+=1
+        channel['paired']+=int(v.paired)
+        channel['withPriorReading']+=int(bool(ed.reading.notes.get(ref)))
+        channel['readByAll']+=int(ref in common)
+        clocks[(v.clock_basis or v.time_basis) if ids.instant(v) else 'undated']+=1
+        labels[ids.parts(v)[2]]+=1
+    for c in channels.values():
+        for k in ('positions','referenceOnly','text','paired','withPriorReading','readByAll'):
+            c.setdefault(k,0)
+    denom=len(cohort)
+    need=bool(pending or rest)
+    compile_ok=common==set(cohort) and not need and not remaining and denom>0
+    latest=head=None
+    if inv.pointer(cfg).exists():
+        latest,head=inv.current(cfg,check=False)
+    current=bool(latest and latest['report']['sources']==ed.pins and
+                 latest['report']['methods']==inv.methods())
+    if current:
+        import skill_decisions as dec
+        accepted=dec.corrections(cfg.get('corrections'),ed.items)
+        current=all(r['ownerReview']==(accepted.get(r['occurrence']) or {}).get('id')
+                    for r in latest['rows'])
+    return dict(scopeAt=ed.scope['at'],positions=len(ed.items),text=denom,referenceOnly=len(ed.items)-denom,
+                paired=sum(c['paired'] for c in channels.values()),
+                textThreads=len({v.conversation for v in cohort.values()}),
+                textWithReadings=sum(c['withPriorReading'] for c in channels.values()),
+                actors=dict(labels),clocks=dict(clocks),channels={k:dict(v) for k,v in sorted(channels.items())},
+                humanComplete=len(first),humanPendingParts=len(pending),
+                contextComplete=len(second),contextPending=len(rest),
+                roleComplete=len(third),rolePendingParts=len(remaining),
+                allReadings=len(common),readingsComplete=compile_ok,
+                installed=head['edition'] if head else None,installedMatches=current,
+                next=('skill_study.py' if need else 'skill_purpose.py' if remaining else
+                      'no_text_inputs' if not denom else 'verify-links' if current else 'build'))
+
+
 def build(cfg, progress=emit):
     ready(cfg)
     with publishing(cfg):
@@ -98,11 +164,12 @@ def resolve_many(cfg,index,labels,*,replies=False,notes=False):
         raise ValueError('duplicate_handle_or_alias')
     # One snapshot for any number of interpretations. Never expand a topic to its neighbors.
     source=sc.load(cfg,aligned=True) if notes else None
+    bodies=recall.selected_text(cfg,index,rows,replies=replies)
     packets=[]
     total=0
     for r in rows:
         ready(cfg)
-        packet=recall.resolve(cfg,index,r,replies=replies,notes=notes,source=source)
+        packet=recall.packet(cfg,index,r,bodies.pop(r['occurrence']),replies=replies,notes=notes,source=source)
         total+=len(compact(packet).encode())
         if total>32*inv.MIB:
             raise ValueError('select_fewer_turns')
@@ -178,6 +245,8 @@ def review(cfg,index,label,*,revision,tags,reason,reviewer,head=None,append=Fals
 def dispatch(args):
     config=args.config.resolve(strict=True)
     cfg=sc.configuration(config)
+    if args.operation=='coverage':
+        return coverage(cfg)
     if args.operation=='build':
         return build(cfg)
     index,head=inv.current(cfg)
@@ -246,6 +315,7 @@ def register(parent):
     p=parent.add_parser('skill-turns',help='Find personal activity and open its exact original context locally.')
     p.add_argument('--config',required=True,type=Path,help='Owner-only edition manifest outside Git')
     sub=p.add_subparsers(dest='operation',required=True)
+    sub.add_parser('coverage',help='Reconcile source, reading and role coverage before build. No model runs.')
     sub.add_parser('build',help='Compile after the human, contextual and role reads are complete')
     sub.add_parser('info',help='Summarize dates, sources and denominators')
     sub.add_parser('verify-links',help='Read back all original inputs and visible reply boundaries')
