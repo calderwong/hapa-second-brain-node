@@ -36142,6 +36142,12 @@ def print_table(rows, fields):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Hapa Second Brain UI/API/CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    # Keep the optional evidence reader isolated from live API startup and DB migration.
+    if (argv if argv is not None else sys.argv[1:])[:1]==['skill-turns']:
+        import skill_cli
+        skill_cli.register(sub)
+        return skill_cli.run(parser.parse_args(argv))
+    sub.add_parser("skill-turns", help="Find activity and open exact owner context locally")
     sub.add_parser("build")
     sub.add_parser("index-v2")
     sub.add_parser("import-music")

@@ -58,6 +58,9 @@ class Chronology(unittest.TestCase):
         self.assertEqual([v.input_id for v in list(ids.by_source({v.ref:v for v in reversed(rows)}))[0][1]],
                          ['0','1','2','3'])
         self.assertNotEqual(ids.handle(fake(2)),ids.handle(fake(1)))
+        ranged=fake(2)
+        ranged.time_basis='interval'
+        self.assertIn('Z~-SOL-',ids.handle(ranged))
         other=fake(2)
         other.ref=fake(1).ref[:24]+'0'*40
         with self.assertRaisesRegex(ValueError,'collision'):

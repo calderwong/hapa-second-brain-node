@@ -156,6 +156,10 @@ class Collector:
                 return
             v.reply_refs=aligned
             if visible == v.response:
+                phases={'commentary':'C','final_answer':'F'}
+                observed=''.join(phases.get(m.phase,'U') for m in pair.replies)
+                if 'C' in observed or 'F' in observed or len(v.reply_phases)!=len(observed):
+                    v.reply_phases=observed
                 v.reply_parts=tuple((ref[0],ref[2],len(text)) for ref,text in zip(aligned,replies))
             self.pairs.add(ref)
         self.ordinary.add(ref)

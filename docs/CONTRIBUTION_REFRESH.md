@@ -1,5 +1,7 @@
 # Refresh personal contributions and turn skills
 
+The [human-turn activity reader](HUMAN_TURN_SKILLS.md) uses this import and its attribution records. Use that reader for current activity, unpaired inputs, date-prefixed message IDs, semantic tags and exact context. Use the report below when you need to reproduce the earlier paired-exchange view.
+
 Second Brain keeps the source messages, Hapa turns and Turn Cards. A contribution report follows the visible side of the exchanges for one person. It can sit beside the larger archive of delegated work, model activity and historical imports. The report is a private input to a reviewed, aggregate projection.
 
 ## What a count means

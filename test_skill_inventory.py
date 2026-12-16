@@ -1,0 +1,217 @@
+"""Synthetic-only end-to-end checks. No network, user files, model or DB import."""
+from collections import Counter
+from copy import deepcopy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+import contribution_sources as cs
+import skill_decisions as dec
+import skill_find as find
+import skill_ids as ids
+import skill_inventory as inv
+import skill_projection as projection
+import skill_recall as recall
+import skill_refresh as fresh
+import skill_sources as src
+from skill_cli import choose
+from test_skill_alignment import fake
+
+
+def example(n,request,tags,*,reply='Example',thread='one',projects=(),when='2026-03-02T10:01:02Z'):
+    v=fake(n,when,text=request)
+    v.thread=thread
+    v.message='input-'+str(n)
+    v.body_hash=cs.digest(request)
+    v.owner_reply_state='linked' if reply else 'no-visible-text'
+    v.input_kind='text' if request else 'media'
+    v.response=reply
+    v.reply_digest=src.checksum(reply) if reply else None
+    v.paired=bool(reply)
+    v.complete=v.paired
+    v.reply_parts=(('a',v.reply_digest,len(reply)),) if reply else ()
+    v.reply_phases='F' if reply else ''
+    v.native_thread=thread
+    v.reply_refs=(('a','a',v.reply_digest),) if reply else ()
+    row=ids.locator(v)
+    row.update(conversation=v.conversation,position=n,conversationLength=2,reading=inv.lineage([]),
+               words=cs.count_words(request),replyWords=cs.count_words(reply or ''),matches=None,
+               tags=tags,attribution=[dict(agreement='exact',support='both-reads') for _ in tags],
+               primary=tags,contextual=tags,projects=list(projects),replyProjects=[],
+               replyCount=int(bool(reply)),sourceLabels=[],reportedByAssistant=[],ownerReview=None,
+               aliases=[],responseHash=cs.digest(reply) if reply else None)
+    return row,v
+
+
+def fixture():
+    rows,sources=zip(
+        example(1,'How does refraction work?', ['R2q.physics','E1q.physics'],reply='A prism changes direction',
+                projects=('optics',)),
+        example(2,'The diagram is missing a ray. Please revise.', ['V3d.physics','G2q.image'],
+                projects=('optics',),reply=None),
+        example(3,'I checked that physics diagram.', ['V4r.physics'],thread='two',when=None),
+        example(4,'Use only the newest brief.', ['D3d.none'],thread='two'),
+        example(5,'', ['C1c.none'],thread='three'),
+        example(6,'Thanks', ['C4c.none'],thread='four'),
+        example(7,'Compare these proofs.', ['R3q.math','V1q.math'],thread='four',when=None))
+    ed=SimpleNamespace(items={v.ref:v for v in sources},count=Counter(),
+                       reading=SimpleNamespace(coverage={},notes={},scopes={}))
+    report=inv.evidence(rows,{},ed,{})
+    doc=dict(schema=inv.SCHEMA,edition='a'*64,rows=sorted(rows,key=lambda x:x['id']),
+             report=report,through='2026-03-02T10:01:02Z',scopeAt='2026-03-06T00:00:00Z',
+             catalog=['optics','prism'],legend=ids.legend(rows))
+    return json.loads(inv.compact(doc)),ed
+
+
+class Inventory(TestCase):
+    def test_ids_link_exact_ordered_replies_only(self):
+        doc,_=fixture()
+        row=next(r for r in doc['rows'] if r['paired'])
+        old=row['id'].replace('-SOL-','-UNK-')
+        row['aliases']=[old]
+        self.assertIs(find.get(doc,old),row)
+        with self.assertRaises(ValueError):
+            find.get(doc,row['id'][:30])
+        row.update(replyDigest=src.checksum('first\nsecond'),responseHash=cs.digest('first\nsecond'),
+                   replyParts=[('a',src.checksum('first'),5),('b',src.checksum('second'),6)],
+                   replyCount=2,replyPhases='CF')
+        parts=recall.response(row,'first\nsecond')
+        self.assertEqual([x['phase'] for x in parts],['commentary','final_answer'])
+        with self.assertRaises(ValueError):
+            recall.response(row,'second\nfirst')
+        with self.assertRaises(ValueError):
+            recall.response(row,'first second')
+        self.assertIsNone(recall.checked_input(row,'Different prompt'))
+        row['replyParts'].reverse()
+        with self.assertRaisesRegex(ValueError,'boundary'):
+            recall.response(row,'first\nsecond')
+
+    def test_visibility_and_aliases(self):
+        doc,_=fixture()
+        inv.validate(doc)
+        row=doc['rows'][0]
+        for field,bad in [('aliases',[doc['rows'][1]['id']]),('replyPhases','Z'),
+                          ('tags',['D1d.none','D3d.none']),('tags',['V1q.math','C1c.none'])]:
+            prior=row[field]
+            row[field]=bad
+            with self.assertRaises(ValueError):
+                inv.validate(doc)
+            row[field]=prior
+        other=deepcopy(doc)
+        other['rows'][0]['inputDigest']='1'*64
+        with self.assertRaisesRegex(ValueError,'changed_input_revision'):
+            ids.alias_table(doc['rows'],other['rows'])
+
+    def test_measurements(self):
+        doc,_=fixture()
+        p=projection.export(doc)
+        self.assertEqual((p['active']['inputs'],p['context']['inputs'],p['measurements']['nontext']),(5,1,1))
+        self.assertEqual(p['tagsPerInput'],[1,2,3,0])
+        self.assertEqual(p['actions']['review']['roles'],dict(q=1,d=1,r=1))
+        self.assertEqual(p['actions']['research']['also']['explain'],1)
+        self.assertEqual(p['skills']['physics.review']['undated'],1)
+        self.assertEqual(p['areas']['World']['inputs'],3)
+        self.assertEqual(p['subjects']['physics']['inputs'],3)
+        self.assertEqual(p['actions']['decide']['unspecified'],1)
+        self.assertNotIn('none.decide',p['skills'])
+        self.assertEqual(p['projects']['optics']['inputs'],2)
+        self.assertEqual(p['projects']['optics']['links']['physics.research'],1)
+        self.assertEqual(p['actions']['review']['kinds']['V3']['paired'],0)
+        self.assertEqual(p['allText']['conversations'],3)
+        self.assertEqual(p['measurements']['referencePairs'],1)
+
+    def test_closed_projection(self):
+        doc,_=fixture()
+        raw=inv.compact(projection.export(doc))
+        for key in ('id','occurrence','nativeInput','replyDigest','revision','inputMessage','sourceVersion'):
+            if val:=doc['rows'][0].get(key):
+                if len(val)>6:
+                    self.assertNotIn(val,raw)
+        for k in ('rawKey','nativeThread','actor','secret','label'):
+            doc['rows'][0][k]='unexpectedCanary'
+        doc['report']['reading']['anything']='unexpectedCanary'
+        self.assertEqual(raw,inv.compact(projection.export(doc)))
+        doc['rows'][0]['projects']=['unknown']
+        with self.assertRaisesRegex(ValueError,'project'):
+            projection.export(doc)
+
+    def test_same_tag_intersection(self):
+        doc,_=fixture()
+        self.assertEqual(find.lookup(doc,family='review',role='asked',topic='physics')['total'],0)
+        self.assertEqual(find.lookup(doc,family='review',topic='physics')['total'],2)
+        self.assertEqual(find.lookup(doc,family='review',role='demonstrated')['total'],1)
+        self.assertEqual(find.lookup(doc,topic='physics',limit=1)['next'],1)
+        self.assertEqual(find.lookup(doc,topic='physics',since='2026-03-01')['total'],2)
+        self.assertEqual(find.lookup(doc,code='R3',role='asked')['undated'],1)
+        prompt=find.lookup(doc,code='R2')['hits'][0]['id']
+        self.assertEqual(find.lookup(doc,thread=prompt)['total'],2)
+        self.assertTrue(find.lookup(doc,near=prompt)['hits'][0]['relatedBy'])
+
+    def test_lookup_is_not_classification(self):
+        doc,ed=fixture()
+        raw=find.build(ed,doc)
+        self.assertNotIn(b'refraction',raw)
+        entries=find.Terms(raw,doc)
+        self.assertEqual(find.lookup(doc,'prism',entries,side='response')['total'],1)
+        self.assertEqual(find.lookup(doc,'prism',entries,side='human')['total'],0)
+        self.assertEqual(find.lookup(doc,'physics',entries)['total'],1)
+        self.assertEqual(find.lookup(doc,topic='physics')['total'],3)
+        with self.assertRaises(ValueError):
+            find.Terms(raw,dict(doc,edition='b'*64))
+
+    def test_private_atomic_pointer(self):
+        doc,ed=fixture()
+        with TemporaryDirectory() as t:
+            root=Path(t).resolve()
+            root.chmod(0o700)
+            cfg=dict(target=root)
+            data=inv.pack(doc)
+            p=inv.versioned(cfg,doc['edition'])
+            inv.store(p,data)
+            inv.store(p,data)
+            self.assertEqual(p.stat().st_mode&0o777,0o600)
+            with self.assertRaises(ValueError):
+                inv.store(p,b'something else')
+            head=dict(edition=doc['edition'],sha256=inv.content_hash(data))
+            inv.store(inv.pointer(cfg),inv.compact(head).encode())
+            self.assertEqual(inv.current(cfg,check=False)[0],doc)
+            with self.assertRaises(ValueError):
+                choose(cfg,'../outside.private.json')
+            p.write_bytes(b'bad')
+            with self.assertRaisesRegex(ValueError,'integrity'):
+                inv.current(cfg,check=False)
+
+    def test_hermes_authorship_needs_root_context(self):
+        prompts=[cs.Pair(cs.Message(str(i),'','fixture text','source'),
+                         [cs.Message('r'+str(i),'','visible answer','source')]) for i in range(2)]
+        pending=[('hermes','thread','rev','session',p) for p in prompts]
+        def roles(config,by_native):
+            for k in by_native:
+                yield k,'fixture text','root',fresh.cr.hermes_placement('fixture text','cli',len(by_native))
+        with patch.object(fresh.cr,'hermes_sides',roles):
+            self.assertEqual(fresh.verified_people({},pending[:1]),{})
+            self.assertEqual(fresh.verified_people({},pending),{'0':'root','1':'root'})
+
+    def test_review_is_a_preview_then_a_guarded_append(self):
+        from skill_cli import review
+        index,_=fixture()
+        r=next(x for x in index['rows'] if x['inputKind']=='text')
+        with TemporaryDirectory() as t,patch.object(inv,'approved'):
+            root=Path(t).resolve()
+            root.chmod(0o700)
+            cfg=dict(target=root,corrections=root/'test.private.jsonl')
+            kwargs=dict(reason='subject',reviewer='test',revision=r['revision'],tags=['R2q.physics'])
+            draft=review(cfg,index,r['id'],**kwargs)
+            self.assertFalse(draft['recorded'])
+            self.assertFalse(cfg['corrections'].exists())
+            applied=review(cfg,index,r['id'],**kwargs,append=True)
+            self.assertEqual(draft['review'],applied['review'])
+            with self.assertRaisesRegex(ValueError,'head_changed'):
+                review(cfg,index,r['id'],**kwargs,append=True)
+            cancel=review(cfg,index,r['id'],reason='withdraw',reviewer='test',tags=[],
+                          revision=r['revision'],append=True,head=applied['review']['id'])
+            self.assertTrue(cancel['recorded'])
+            self.assertEqual(len(cfg['corrections'].read_text().splitlines()),2)

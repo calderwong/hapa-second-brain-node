@@ -76,6 +76,7 @@ class Item:
     agent_basis: str | None = None
     context_class: str | None = None
     ledger_link: str | None = None
+    reply_phases: str = ''    # C commentary, F final, U phase not recorded
 
     def accept(self, body, source):
         if (body is None or checksum(body) != self.digest or
@@ -111,7 +112,7 @@ class Item:
                    self.reply_refs, self.base_refs, self.models, self.agent, self.prompt_order,
                    self.time_basis, self.input_stamp, self.clock, self.clock_basis, self.input_kind,
                    self.actor_label, self.raw_key, self.source_order, self.alignment,
-                   self.edition_source, self.reply_parts, self.body_hash, self.branch_parent,
+                   self.edition_source, self.reply_parts, self.reply_phases, self.body_hash, self.branch_parent,
                    self.owner_reply_state, self.interval, self.agent_basis, self.context_class)
 
     @property
@@ -230,17 +231,19 @@ def load_answers(c, items):
         for start in range(0, len(members), 512):
             chunk = members[start:start+512]
             # Restrict channels BEFORE reading text.
-            sql = """SELECT message_id,content_text,model_slug FROM ai_chat_messages
+            sql = """SELECT message_id,content_text,model_slug,content_type FROM ai_chat_messages
                      WHERE thread_id=? AND platform=? AND role='assistant'
                        AND content_type IN (""" + ','.join('?' for _ in VISIBLE_REPLIES) + """
                        ) AND message_id IN (""" + ','.join('?' for _ in chunk) + ')'
-            replies.update((i, (v, model)) for i, v, model in c.execute(sql, (thread, platform, *VISIBLE_REPLIES, *chunk))
+            replies.update((i, (v, model, typ)) for i, v, model, typ in c.execute(sql, (thread, platform, *VISIBLE_REPLIES, *chunk))
                            if v and v.strip())
         ids = [m for m in members if m in replies]
         answer = '\n'.join(replies[i][0] for i in ids)
         if platform in cm.LEGACY and answer:
             item.reply_digest = checksum(answer)
         if item.answer(answer, ids, [replies[i][1] for i in ids], owner=True):
+            phase={'codex_assistant_final_answer':'F','codex_assistant_commentary':'C'}
+            item.reply_phases=''.join(phase.get(replies[i][2],'U') for i in ids)
             item.reply_parts = tuple((i, checksum(replies[i][0]), len(replies[i][0])) for i in ids)
 
 

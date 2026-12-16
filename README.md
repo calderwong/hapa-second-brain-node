@@ -304,6 +304,8 @@ Supporting docs:
 
 ## AI Chat Turn Mining
 
+For skill counts and exact context retrieval, [start with human turns](docs/HUMAN_TURN_SKILLS.md). Follow an activity across subjects, separate a request from a demonstrated judgment, and reopen the original messages by ID.
+
 For a multi-source personal report with voice, compressed Codex sessions, visible replies and updated skills, use the [contribution refresh](docs/CONTRIBUTION_REFRESH.md). Keep raw sources and intermediate receipts in owner storage.
 
 Codex, Grok, ChatGPT, NotebookLM, Gemini, Antigravity, Windsurf, and Hermes conversations can be mined into raw AI chat rows, Hapa turns, Hapa Turn Cards, attribution, and turn search.

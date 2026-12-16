@@ -67,6 +67,8 @@ python3 second_brain.py turn-profile --limit 5
 
 ## Turn Skill Consolidation
 
+For individual human activity, use [the skill-turns commands](HUMAN_TURN_SKILLS.md). They keep a separate private generation and preserve the historical cluster report.
+
 Universal Hapa Card Plane v1 is released. Second Brain's Card tables remain writer-owned source views; accepted Card events become immutable subscriber truth in Overwind Postgres. Redis and Elasticsearch remain rebuildable serving projections.
 
 ```bash

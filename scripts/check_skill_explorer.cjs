@@ -1,0 +1,79 @@
+// One network-blocked headless browser. No owner text is opened or printed.
+'use strict';
+const {chromium}=require('playwright-core');
+const {pathToFileURL}=require('node:url'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
+const [input,mode='fixture',out]=process.argv.slice(2);
+if(!input||process.execArgv.length||process.env.NODE_OPTIONS||!['fixture','owner'].includes(mode))throw Error('arguments');
+if(out&&mode!=='fixture')throw Error('screenshots restricted to synthetic fixtures');
+process.umask(0o077);
+let browser;
+async function run(){
+  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,
+    args:['--disable-background-networking','--disable-component-update','--no-first-run']});
+  const p=await browser.newPage({viewport:{width:1450,height:980},serviceWorkers:'block'});
+  p.setDefaultTimeout(4000);
+  const errors=[];let network=0;
+  p.on('pageerror',e=>errors.push(e.name));
+  await p.route(/^https?:/,route=>{network++;return route.abort()});
+  await p.goto(pathToFileURL(path.resolve(input)).href,{waitUntil:'load',timeout:13000});
+  const rows=p.locator('#list .row'),summary=p.locator('#summary');
+  await rows.first().waitFor();
+  const amount=()=>summary.textContent().then(t=>Number(t.split(' ')[0].replaceAll(',','')));
+  const all=await amount();
+  assert.ok(all>0);
+  const within=async()=>{assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)};
+  await within();
+  if(mode==='fixture'){
+    assert.equal(all,7);
+    if(out)await p.screenshot({path:out+'-desktop.jpg',quality:76});
+  }else{
+    assert.ok(all>100);
+    await p.locator('#next').click();
+    assert.ok(await p.locator('#prev').isEnabled());
+    await p.locator('#prev').click();
+  }
+  await p.locator('#activity').selectOption('research');const research=await amount();
+  assert.ok(research>0&&research<all);
+  await p.locator('#role').selectOption('q');
+  await p.locator('#subject').selectOption('physics');
+  if(mode==='fixture')assert.equal(await amount(),1);
+  assert.ok(await amount()>0);
+  await rows.first().focus();
+  await p.keyboard.press('Enter');
+  assert.equal(await rows.first().getAttribute('aria-pressed'),'true');
+  const lookup=await p.locator('#selected-id').textContent();
+  assert.ok(await p.locator('#inspect details code').first().textContent().then(s=>s.includes(' read '+lookup+' --replies')));
+  await p.getByRole('button',{name:'Follow conversation'}).click();
+  if(mode==='fixture')assert.equal(await amount(),2);
+  await p.locator('#threadClose').click();
+  assert.equal(await p.locator('#role').inputValue(),'q');
+  await p.locator('#search').fill('not-a-known-fixture-or-term-64163');
+  assert.equal(await amount(),0);
+  await p.locator('#clear').click();
+  assert.equal(await amount(),all);
+  await p.locator('#search').fill(lookup);
+  assert.equal(await amount(),1);
+  await p.setViewportSize({width:375,height:830});
+  await rows.first().click();await within();
+  if(mode==='fixture'){
+    if(out)await p.screenshot({path:out+'-mobile.jpg',quality:76});
+    const packet={id:lookup,schema:'hapa.owner-turn/2',edition:'a'.repeat(64),user:{text:'<style>not markup</style>'},
+      replyCount:1,replies:[{ordinal:1,phase:'final_answer',text:'Example reply'}]};
+    const load=x=>p.locator('#load').setInputFiles({name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(x))});
+    await load({...packet,id:'invalid'});
+    await p.locator('#message').filter({hasText:'does not match'}).waitFor();
+    await load(packet);
+    await p.locator('#unsealed').waitFor();
+    assert.equal(await p.locator('#unsealed style').count(),0);
+    await p.getByRole('button',{name:'Clear loaded text'}).click();
+    assert.equal(await p.locator('#unsealed').count(),0);
+  }
+  await p.locator('#more summary').click();await within();
+  assert.equal(errors.length,0);
+  assert.equal(network,0);
+  console.log(JSON.stringify({mode,all,research,keyboardAndPhoneLayout:true,thread:true,id:true,network,errors}));
+}
+const kill=setTimeout(()=>{if(browser)browser.close().catch(()=>{})},52000);
+run().catch(e=>{console.error(e.name+' at '+e.stack.split('\n').find(l=>l.includes('check_skill_explorer.cjs')));process.exitCode=1})
+.finally(async()=>{clearTimeout(kill);if(browser)await browser.close()});

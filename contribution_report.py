@@ -87,7 +87,7 @@ def inbox_pages(root, *, thread=None):
     return groups
 
 
-def select_chat(owner, config, *, connector_only=False, thread=None, version=None):
+def select_chat(owner, config, *, connector_only=False, thread=None, version=None, versions=None):
     # Native IDs, including edits and branches, are the keys. When a short
     # connector excerpt and an exact item coexist, keep the full occurrence.
     by_key={}
@@ -115,7 +115,7 @@ def select_chat(owner, config, *, connector_only=False, thread=None, version=Non
                 raise ValueError('export_path')
             raw=f.read_bytes()
             sha=hashlib.sha256(raw).hexdigest()
-            if version and sha!=version:
+            if (version and sha!=version) or (versions is not None and sha not in versions):
                 continue
             stats['sourceFiles']+=1
             for conv in json.loads(raw):
@@ -188,7 +188,7 @@ def select_chat(owner, config, *, connector_only=False, thread=None, version=Non
                         selected=[max(items,key=lambda a:a[1].stamp or '')[1]]
                         stats['alternatePath']+=1
                     put(tid,f,sha,'openai_export',Pair(msg,selected,prompt_class(msg.body) if msg.body.strip() else 'mediaOnly',bool(selected)))
-    groups={} if version else inbox_pages(Path(config['chatgpt_connector']),thread=thread)
+    groups={} if version or versions is not None else inbox_pages(Path(config['chatgpt_connector']),thread=thread)
     for tid,pages in sorted(groups.items()):
         selected=list(chain(pages))
         stats['inboxThreads']+=1

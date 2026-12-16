@@ -188,6 +188,31 @@ def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpo
             checkpoint(tid, e, seen, pairs)
 
 
+def verified_people(config,pending):
+    """Evaluate role with the entire owner scope, even on a one-turn lookup.
+
+    In particular Hermes' CLI identity check depends on the number of human
+    prompts within the *compressed root*. Reducing the input first changes it.
+    """
+    if len({p[0] for p in pending})!=1 or pending[0][0] not in ('hermes','bionic'):
+        raise ValueError('mixed_role_harness')
+    by_native = {}
+    for platform, tid, rev, origin, pair in pending:
+        if pair.user.key in by_native:
+            raise ValueError('duplicate_role_locator')
+        attrs = cs.compact(pair)
+        by_native[pair.user.key] = dict(disposition=pair.disposition if attrs[7] else 'unanswered',
+                                        response_digest=attrs[8], prompt_digest=attrs[3], thread_ref=tid)
+    roles = cr.hermes_sides if platform == 'hermes' else cr.bionic_sides
+    people = {}
+    for k, body, root, kind in roles(config, by_native):
+        if src.checksum(brain.scrub_sensitive_text(body)) != by_native[k]['prompt_digest']:
+            raise ValueError('actor_source_changed')
+        if kind == 'person':
+            people[k] = root
+    return people
+
+
 def sources(items, library, inbox, counts, *, collector=None, extra=()):
     config = json.loads(library.read_bytes())
     reader = type('Reader', (), {'counts': defaultdict(Counter), 'precise_clocks': bool(collector)})()
@@ -203,20 +228,7 @@ def sources(items, library, inbox, counts, *, collector=None, extra=()):
         if pending:
             # Re-run owner placement before using any new sessions or newly
             # available replies, including compression and branch checks.
-            by_native = {}
-            for platform, tid, rev, origin, pair in pending:
-                if pair.user.key in by_native:
-                    raise ValueError('duplicate_role_locator')
-                attrs = cs.compact(pair)
-                by_native[pair.user.key] = dict(disposition=pair.disposition if attrs[7] else 'unanswered',
-                                                response_digest=attrs[8], prompt_digest=attrs[3], thread_ref=tid)
-            roles = cr.hermes_sides if platform == 'hermes' else cr.bionic_sides
-            people = {}
-            for k, body, root, kind in roles(config, by_native):
-                if src.checksum(brain.scrub_sensitive_text(body)) != by_native[k]['prompt_digest']:
-                    raise ValueError('actor_source_changed')
-                if kind == 'person':
-                    people[k] = root
+            people = verified_people(config,pending)
             for platform, tid, rev, origin, pair in pending:
                 if pair.user.key in people:
                     _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts,

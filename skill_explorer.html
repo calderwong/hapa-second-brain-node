@@ -1,0 +1,302 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; media-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Second Brain · Turn finder</title>
+<style>
+:root{color-scheme:dark;--bg:#070f1d;--frame:#23374d;--ink:#eaf2fa;--soft:#a7bed6;--gold:#ffd487;--ice:#66e1fa;--jade:#5be7bc;--slate:#0c192a;--rose:#fe9ca2}
+*{box-sizing:border-box}
+body{margin:0 auto;color:var(--ink);background:radial-gradient(ellipse at 5% 8%,#11325177,transparent 48%),var(--bg);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:24px clamp(16px,3vw,52px);max-width:1750px}
+header,.subhead,.line,.buttons,.metrics,.pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line,.pager{justify-content:space-between}
+header{padding-bottom:19px;border-bottom:1px solid var(--frame)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:500;color:#fff3de;line-height:1.12}
+h1{font-size:clamp(30px,3.6vw,46px);letter-spacing:-.035em}
+h2{font-size:26px}
+h3{font-size:16px}
+.glyph{flex:none;width:64px;color:var(--gold)}
+.eyebrow,dt,.pill,summary,.tiny{font:600 11px/1.45 ui-monospace,SFMono-Regular,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
+.tiny{color:var(--ice);font-size:10px}
+.metrics{gap:26px}
+.metrics strong{display:block;font:26px/1.25 Georgia;color:white}
+header p,.note,.small,.soft{color:var(--soft)}
+.note{max-width:72ch;margin:14px 0 20px}
+.small{font-size:13px}
+input,select,button,.open{font:inherit;min-width:0;border:1px solid var(--frame);background:#0a1628;border-radius:6px;color:var(--ink);padding:9px 12px;min-height:40px}
+button,.open{font-weight:550;cursor:pointer;font-size:14px}
+button:hover:not(:disabled),.open:hover{border-color:var(--ice);background:#183551}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid #ffcf6b;outline-offset:3px}
+button.primary{background:#76ebe0;color:#031221}
+button.primary:hover:not(:disabled){background:#abfff7}
+label{color:var(--soft);font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:5px;min-width:0}
+select,input{font-weight:400;font-size:14px;width:100%}
+.filters{display:grid;gap:12px;grid-template-columns:1.2fr 1fr 1fr 1fr 1.5fr}
+#more .filters{margin:12px 0 0;grid-template-columns:repeat(5,1fr)}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(370px,1fr);gap:22px;margin:16px 0}
+main>section,aside{min-width:0}
+#more,footer{margin-top:13px}
+#more>summary,summary{cursor:pointer;padding:5px 0;letter-spacing:.04em;font-size:12px;text-transform:none}
+#summary{font-size:15px;font-weight:700}
+#list{list-style:none;margin:12px 0;padding:0;display:grid;gap:7px}
+.row{width:100%;display:grid;grid-template-columns:100px 1fr;text-align:left;background:#0b1727ce;gap:8px 14px;padding:13px 12px;border-radius:5px}
+.row[aria-pressed=true]{border-color:#377686;background:linear-gradient(120deg,#123344,#0e2032);box-shadow:inset 3px 0 var(--ice)}
+.stamp{color:#bfdbef;font:12px/1.55 ui-monospace,SFMono-Regular,monospace}
+.stamp b{display:block;font-weight:550;color:var(--ink)}
+.badges{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px}
+.pill{display:inline-block;font-size:10px;letter-spacing:.04em;border:1px solid currentColor;border-radius:5px;padding:2px 5px;color:var(--soft)}
+.q{color:var(--ice)}.d{color:var(--jade)}.r{color:var(--gold)}.c{color:var(--soft)}
+.row small{line-height:1.3;font-size:12px;color:var(--soft)}
+aside{position:sticky;top:12px;align-self:start;border:1px solid var(--frame);border-radius:10px;background:linear-gradient(155deg,#132941,#0d182a 31%,#0b1626);padding:clamp(16px,2vw,26px);max-height:calc(100vh - 24px);overflow:auto;scrollbar-gutter:stable}
+aside>*+*,details>*+*,.group>*+*{margin-top:12px}
+section .line{min-height:40px}
+aside h2{margin-bottom:7px}
+.group+*,.divider{border-top:1px solid var(--frame);padding-top:13px}
+code,pre,textarea{font:13px/1.5 ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere;white-space:pre-wrap;background:#081220;color:#d5ecff;border:1px solid var(--frame);border-radius:6px;padding:10px;display:block;width:100%}
+code{color:var(--ice);user-select:all}
+textarea{resize:vertical}
+.tagrow{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:12px;align-items:start}
+.tagrow span{justify-self:start}.tagrow b{overflow-wrap:anywhere}.tagrow .pill{font-size:10px}@media(max-width:470px){.tagrow{display:flex;flex-wrap:wrap;gap:5px}.tagrow>div{flex-basis:100%}}
+.btnlite{padding:6px 10px;font-size:12px;min-height:33px}
+#message{color:var(--gold);font-size:13px}
+.off{display:none!important}
+#unsealed p{overflow-wrap:anywhere;white-space:pre-wrap;font-size:15px}
+#unsealed{border-left:2px solid var(--gold);padding-left:12px}
+#unsealed summary{color:var(--jade)}
+footer{padding:12px 0 32px;border-top:1px solid var(--frame)}
+footer p{max-width:82ch;font-size:14px;color:var(--soft)}
+@media(max-width:1070px){.filters,#more .filters{grid-template-columns:repeat(3,1fr)}.metrics{gap:16px}.row{grid-template-columns:1fr}.stamp b{display:inline}.stamp b::after{content:' · '}}
+@media(max-width:790px){main{display:flex;flex-direction:column}aside{max-height:none;position:static;width:100%}.filters,#more .filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters>label:last-child{grid-column:span 2}body{padding-top:14px}.metrics{gap:14px}.glyph{width:46px}.small{font-size:12px}.metrics strong{font-size:20px}h1{font-size:31px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .14s,border-color .14s}}
+</style></head>
+<body>
+<header>
+<div class="subhead">
+<svg viewBox="0 0 100 100" class="glyph" fill="none" stroke="currentColor" aria-hidden="true">
+<defs><ellipse id="petal" rx="13" ry="34" cy="-11"/></defs>
+<g transform="translate(50 50)"><circle r="46"/><circle r="32" opacity=".6" stroke-dasharray="3 3"/>
+<use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+<path d="M0 -18L16 9H-16ZM0 18L-16 -9H16Z" stroke="#6deada"/><circle r="4" fill="#6deada" stroke="none"/></g></svg>
+<div><p class="eyebrow">Hapa · Second Brain</p><h1>Turn finder</h1></div></div>
+<div class="metrics" id="metrics"></div></header>
+<p class="note">Find the input behind a skill count. Select a turn to see how it was classified, follow the conversation or retrieve the original exchange on this computer.</p>
+<section aria-label="Narrow the collection">
+<div class="filters" id="core">
+<label>Activity<select id="activity"></select></label>
+<label>Calder’s part<select id="role"></select></label>
+<label>Chakra<select id="area"></select></label>
+<label>Subject<select id="subject"></select></label>
+<label>Find by tag, ID or project key<input id="search" type="search" placeholder="Physics, SOL, 202610…"></label>
+</div>
+<details id="more"><summary>Subactions, dates, sources and response filters</summary>
+<div class="filters">
+<label>Specific action<select id="code"></select></label>
+<label>Project key<select id="project"></select></label>
+<label>Recorded by<select id="harness"></select></label>
+<label>Response family<select id="agent"></select></label>
+<label>Model code<select id="model"></select></label>
+<label>Reply evidence<select id="state"></select></label>
+<label>Prior reading<select id="reading"></select></label>
+<label>Time basis<select id="time"></select></label>
+<label>From (UTC)<input id="from" type="date"></label><label>Through (UTC)<input id="to" type="date"></label>
+</div></details></section>
+<main>
+<section aria-label="Matching turns" id="results"><div class="line"><p id="summary" role="status"></p><div class="buttons"><button id="threadClose" class="btnlite off">Exit thread</button><button id="clear" class="btnlite">Reset filters</button></div></div>
+<ol id="list"></ol>
+<div class="pager"><button id="prev">← Previous</button><span id="range" class="small"></span><button id="next">Next →</button></div>
+</section>
+<aside aria-label="Selected turn" id="inspect" tabindex="-1"></aside>
+</main>
+<footer><details><summary>How to read an ID and the counts</summary>
+<p>IDs start with the human input time in UTC. A tilde means the recorded time is the start of the source interval. UNDATED keeps the source sequence when available. Each suffix points to a single human occurrence. A corrected timestamp can change the display ID while the earlier ID remains usable.</p>
+<p>Agent, model and harness are separate. A family such as SOL can come from a model identifier. A product such as CDX identifies the recorded client. Neither identifies an individual person or claims an adopted persona. NA means no text reply, UNK means missing metadata, PART means an incomplete model list, SET means thread-level alternatives and MIX means multiple values.</p>
+<p>An input can have up to three activities. “Asked” identifies requested work, “Demonstrated” identifies a judgment or action in the input, and “Reported” describes earlier work. These are interpretations. Seeing the same label on both passes does not measure expertise. Earlier notes are reading aids and overlapping notes add no turns.</p>
+<p>Private index. This local page has no network connection. Identifiers, counts, labels and the local lookup command are included. Messages appear only after you open a local result. Keep this page and the results on your computer.</p>
+</details><p id="edition"></p></footer>
+<script type="application/json" id="db"><!-- SEALED-TURN-INDEX --></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const db=JSON.parse($('db').textContent), count=n=>n.toLocaleString('en-US'), own=(o,k)=>Object.hasOwn(o,k);
+function el(t,text='',cls=''){const n=document.createElement(t);n.textContent=text;if(cls)n.className=cls;return n}
+function button(s,fn,cls=''){const b=el('button',s,cls);b.type='button';b.addEventListener('click',fn);return b}
+const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
+const roles={q:'Asked',d:'Demonstrated',r:'Reported',c:'Context'},states={
+ 'linked':'Linked reply','no-visible-text':'No visible reply','nonterminal':'No closing event','partial':'Partial reply','open':'Turn in progress'};
+const label=f=>f[0].toUpperCase()+f.slice(1),support={'both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
+const areas=Object.values(db.topics).map(x=>x.area).filter(Boolean);
+function options(k,all,arr){const select=$(k),prev=select.value;select.replaceChildren(new Option(all,''));for(const [key,name] of arr)select.append(new Option(name,key));if(Array.from(select.options).some(o=>o.value===prev))select.value=prev}
+const unique=arr=>[...new Set(arr)].sort(),byName=(a,b)=>a[1].localeCompare(b[1]);
+const data=db.rows.map(([id,thread,pos,length,raw,state,parts,words,replyWords,reading,time,agentFrom,source,projects,type,cards,finals,comments,aliases])=>{
+ const [stamp,agent,model,harness]=id.split('-');
+ const tags=raw.map(v=>{const [a,key]=v.split('.'),code=a.slice(0,2),role=a[2],[family,desc]=db.codes[code],topic=db.topics[key];return {code,role,family,desc,key,subject:topic.topic,area:topic.area}});
+ const day=stamp.startsWith('UNDATED')?'':stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
+ const hour=day?stamp.slice(9,11)+':'+stamp.slice(11,13)+':'+stamp.slice(13,15)+(time==='interval'?'~':''):'';
+ const keys=projects.map(i=>db.projects[i]),search=[id,...aliases,...keys,...tags.flatMap(t=>[t.code,t.family,t.desc,t.key,t.subject])].join(' ').toLowerCase();
+ return {id,stamp,thread,pos,length,tags,state,parts,words,replyWords,reading,time,agentFrom,source,keys,type,cards,finals,comments,aliases,day,hour,agent,model,harness,search}
+});
+function metric(n,s){const p=el('div',s,'small');p.prepend(el('strong',count(n)));$('metrics').append(p)}
+metric(data.filter(r=>r.type==='text').length,'Text inputs');
+metric(data.filter(r=>r.type==='text'&&r.parts).length,'With a reply');
+metric(data.filter(r=>r.type!=='text').length,'Other inputs');
+metric(new Set(data.map(r=>r.thread)).size,'Conversations');
+$('edition').textContent='Through '+db.through.slice(0,10)+' UTC · Edition '+db.edition.slice(0,16);
+options('activity','All activities',Object.keys(db.families).map(k=>[k,label(k)]));
+options('role','Any part',Object.entries(roles));
+options('area','Any Chakra',unique(areas).map(k=>[k,k]));
+options('project','Any project',unique(data.flatMap(x=>x.keys)).map(k=>[k,k]));
+for(const k of ['agent','model','harness'])options(k,'All codes',unique(data.map(r=>r[k])).map(i=>[i,i+' · '+(db.legend[k][i]||'Unspecified')]));
+options('state','All responses',Object.entries(states));
+options('reading','Any prior reading',unique(data.flatMap(r=>r.reading)).map(x=>[x,label(x)]));
+options('time','Any time',unique(data.map(r=>r.time)).map(x=>[x,label(x)]));
+function groups(){
+ options('subject','All subjects',Object.entries(db.topics).filter(([k,v])=>!$('area').value||v.area===$('area').value).map(([k,v])=>[k,v.topic]).sort(byName));
+ options('code','All subactions',Object.entries(db.codes).filter(([k,[f]])=>!$('activity').value||f===$('activity').value).map(([k,[f,t]])=>[k,k+' · '+t]));
+}
+groups();
+let thread=null,page=0,visible=[],selected=null,messages=new Map(),restore=null;
+const size=16,keys=['activity','role','area','subject','code','project','harness','agent','model','state','reading','time','from','to','search'];
+function clear(set={}){for(const k of keys)$(k).value='';groups();for(const k of keys)$(k).value=set[k]||'';groups()}
+function view(){
+ groups();const q=Object.fromEntries(keys.map(k=>[k,$(k).value]));const terms=q.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ visible=data.filter(r=>{
+  for(const k of ['agent','model','time','state','harness'])if(q[k]&&r[k]!==q[k])return false;
+  if(thread!=null&&r.thread!==thread||q.project&&!r.keys.includes(q.project)||q.reading&&!r.reading.includes(q.reading))return false;
+  if((q.from||q.to)&&(!r.day||q.from&&r.day<q.from||q.to&&r.day>q.to))return false;
+  if(!terms.every(t=>r.search.includes(t)))return false;
+  return r.tags.some(t=>(!q.activity||t.family===q.activity)&&(!q.role||t.role===q.role)&&(!q.area||t.area===q.area)&&
+      (!q.subject||t.key===q.subject)&&(!q.code||t.code===q.code))
+ });
+ if(thread!=null)visible.sort((a,b)=>a.pos-b.pos);
+ else visible.sort((a,b)=>Number(!!b.day)-Number(!!a.day)||(a.day?(a.id<b.id?1:-1):(a.id<b.id?-1:1)));
+ page=0;
+ if(selected&&visible.includes(selected))page=Math.floor(visible.indexOf(selected)/size);
+ else selected=visible[0]||null;
+ $('threadClose').classList.toggle('off',thread==null);
+ draw();detail()
+}
+function unit(n,term){return count(n)+' '+term+(n===1?'':'s')}
+function stamp(r){return (r.day||'Undated')+(r.hour?' · '+r.hour+' UTC':'')}
+function name(r){return r.type==='media'?'Attachment only':r.type==='empty'?'Empty record':r.tags[0].desc}
+function draw(){
+ $('summary').textContent=unit(visible.length,'input')+' · '+unit(new Set(visible.map(x=>x.thread)).size,'conversation');
+ const list=$('list');list.replaceChildren();
+ const start=page*size,end=Math.min(visible.length,start+size);
+ if(!visible.length)list.append(el('li','No matching turns. Clear a filter or search by full ID.','note'));
+ for(const r of visible.slice(start,end)){
+   const li=el('li'),b=button('',()=>select(r),'row');
+   b.setAttribute('aria-pressed',String(r===selected));
+   const d=el('span',r.hour||'Source order','stamp');d.prepend(el('b',r.day||'Undated'));
+   const badges=el('span','','badges'),body=el('span');
+   for(const t of r.tags)badges.append(el('span',t.family+' · '+roles[t.role],'pill '+t.role));
+   const subjects=r.type!=='text'?[name(r)]:unique(r.tags.map(t=>t.key==='none'||t.key==='other'?t.desc:t.subject));
+   body.append(badges,el('span',subjects.join(' / ')),el('br'),el('small',r.agent+' · '+r.model+' · '+r.harness+'  /  '+states[r.state]+'  /  '+unit(r.words,'word')));
+   b.append(d,body);li.append(b);list.append(li)
+ }
+ $('prev').disabled=page===0;$('next').disabled=end>=visible.length;
+ $('range').textContent=visible.length?count(start+1)+'–'+count(end)+' of '+count(visible.length):'0 matches';
+}
+function select(r){
+ selected=r;Array.from($('list').querySelectorAll('button')).forEach((b,i)=>b.setAttribute('aria-pressed',String(visible[page*size+i]===r)));
+ detail();if(window.innerWidth<=790){$('inspect').focus();$('inspect').scrollIntoView({block:'start'})}
+}
+$('prev').onclick=()=>flip(-1);$('next').onclick=()=>flip(1);
+function flip(n){page+=n;selected=visible[page*size];draw();detail();$('results').scrollIntoView()}
+function reset(){selected=thread=restore=null;clear();view()}
+$('clear').onclick=reset;
+$('threadClose').onclick=()=>{thread=null;clear(restore||{});view();restore=null};
+for(const k of keys)$(k).addEventListener(k==='search'?'input':'change',()=>{selected=null;view()});
+async function copy(text,reference){
+ try{await navigator.clipboard.writeText(text);$('message').textContent='Copied.'}
+ catch{const r=document.createRange();r.selectNodeContents(reference);const s=window.getSelection();s.removeAllRanges();s.addRange(r);$('message').textContent='Selected below. Use your copy shortcut.'}
+}
+function readFile(file,r){
+ const notify=txt=>{$('message').textContent=txt};
+ if(!file||file.size>34*1024*1024)return notify('Choose a turn file created by Second Brain.');
+ const reader=new FileReader();
+ reader.onload=()=>{
+   try{
+    const obj=JSON.parse(reader.result);
+    const many=obj.schema==='hapa.owner-turns/2'?obj.turns:[obj];
+    if(obj.edition!==db.edition||!Array.isArray(many)||many.length>24||!many.some(x=>x.id===r.id))throw Error();
+    for(const x of many)if(x.schema!=='hapa.owner-turn/2'||x.edition!==db.edition||typeof x.user?.text!=='string'||
+      !data.some(y=>x.id===y.id&&x.replyCount===y.parts)||x.replies&&(!Array.isArray(x.replies)||x.replies.length&&x.replies.length!==x.replyCount))throw Error();
+    for(const x of many)messages.set(x.id,x);detail()
+   }catch{notify('This result does not match the selected ID and edition.')}
+ };
+ reader.onerror=()=>notify('Could not read this result.');reader.readAsText(file)
+}
+function content(p,x){
+ const box=el('div','','group');box.id='unsealed';
+ box.append(el('h3','Human input'),el('p',x.user.text||'No authored text in the source.'));
+ const hide=button('Clear loaded text',()=>{messages.clear();detail()});
+ const back=button('Back to results',()=>{$('results').scrollIntoView()});
+ box.append(hide,back);
+ const replies=x.replies||[];
+ if(replies.length){
+   const keepFinal=replies.some(y=>y.phase==='final_answer');
+   const visible=keepFinal?replies.filter(y=>y.phase==='final_answer'):replies;
+   box.append(el('h3',keepFinal?'Final replies':'Visible replies'));
+   for(const y of visible)box.append(el('p',y.text));
+   if(visible.length!==replies.length){
+     const other=el('details');other.append(el('summary','All '+replies.length+' messages in order'));
+     for(const y of replies)other.append(el('p',(y.phase||'Reply')+' · '+y.ordinal,'tiny'),el('p',y.text));
+     box.append(other)
+   }
+ }
+ for(const n of x.interpretations||[]){const d=el('details');d.append(el('summary',n.lane+' · '+n.basis),el('p',n.text));box.append(d)}
+ p.append(box)
+}
+function detail(){
+ const a=$('inspect');a.replaceChildren();a.scrollTop=0;
+ if(!selected){a.append(el('h2','Choose a turn'));return}
+ const r=selected;
+ a.append(el('div',stamp(r)+' · Input '+r.pos+' of '+r.length,'eyebrow'),el('h2',name(r)));
+ const info=el('div','','group');
+ r.tags.forEach((t,i)=>{const item=el('div','','tagrow'),txt=el('div');
+ txt.append(el('b',label(t.family)+(t.key==='none'?'':' · '+t.subject)));
+ if(i)txt.append(el('p',t.desc,'small'));
+ txt.append(el('p',t.code+' · '+(support[r.source[i]]||'Review available'),'small'));
+ item.append(el('span',roles[t.role],'pill '+t.role),txt);info.append(item)});
+ a.append(info);
+ if(messages.has(r.id))content(a,messages.get(r.id));
+ const identity=el('div','','group');
+ const id=el('code',r.id);id.id='selected-id';
+ const explain=['agent','model','harness'].map(k=>r[k]+' · '+(db.legend[k][r[k]]||'Unspecified'));
+ identity.append(el('h3','Original turn'),id,el('p',explain.join('   /   '),'small'),el('p',r.parts?'Attribution from '+(basis[r.agentFrom]||r.agentFrom)+'.':'No reply metadata.','small'));
+ identity.append(el('p',states[r.state]+' · '+unit(r.words,'input word')+' · '+unit(r.replyWords,'reply word')+
+     (r.parts?' · '+unit(r.parts,'message'):'')+(r.finals?' · '+r.finals+' marked final':'')+'.','small'));
+ if(r.reading.length)identity.append(el('p','Earlier readings · '+r.reading.join(', '),'small'));
+ if(r.cards)identity.append(el('p','Linked Cards · '+r.cards,'small'));
+ if(r.keys.length)identity.append(el('p','Projects · '+r.keys.join(', '),'small'));
+ const actions=el('div','','buttons');
+ actions.append(button('Copy ID',()=>copy(r.id,id),'primary'));
+ if(thread==null)actions.append(button('Follow conversation',()=>{
+     restore=Object.fromEntries(keys.map(k=>[k,$(k).value]));clear();thread=r.thread;view();$('results').scrollIntoView()
+ }));
+ else actions.append(button('Exit thread',()=>$('threadClose').click()));
+ identity.append(actions);a.append(identity);
+ const msg=el('p','','small');msg.id='message';msg.setAttribute('role','status');a.append(msg);
+ const retrieve=el('details','','divider');retrieve.open=!messages.has(r.id);
+ retrieve.append(el('summary','Retrieve the exact exchange'));
+ const command=el('code'),choices=el('div','','buttons');
+ const opts=[[' --replies','Include replies',true],[' --notes','Include readings',false]].map(([flag,s,v])=>{
+   const n=el('input'),l=el('label',s);n.type='checkbox';n.checked=v;n.onchange=update;l.prepend(n);l.style.flexDirection='row';
+   l.style.alignItems='center';n.style.width='auto';n.style.minHeight='18px';choices.append(l);return [flag,n]
+ });
+ function update(){
+  const flags=opts.filter(x=>x[1].checked).map(x=>x[0]).join('');
+  const out='turn-'+r.id.slice(-24)+'-'+db.edition.slice(0,8)+(opts[0][1].checked?'-r':'')+(opts[1][1].checked?'-n':'')+'.private.json';
+  command.textContent=db.base+' read '+r.id+flags+' --out '+out
+ }
+ update();
+ const input=el('input');input.type='file';input.accept='.json';input.id='load';input.onchange=()=>readFile(input.files[0],r);
+ retrieve.append(el('p','Run the command in Terminal. It writes only the requested result beside this page. Open that JSON file here to read it.','small'),
+    choices,command,button('Copy command',()=>copy(command.textContent,command)),input);
+ a.append(retrieve);
+ const find=el('details');find.append(el('summary','Find similar turns or search the text'),el('p','These local commands return IDs and match information. Change the search terms and choose human, response, reading, chapter or any.','small'),el('code',db.base+' find --near '+r.id),el('code',db.base+' find --side human --query "physics"'));
+ a.append(find,button('Back to results',()=>{$('results').scrollIntoView();$('search').focus()},'btnlite'))
+}
+view();
+</script>
+</body></html>

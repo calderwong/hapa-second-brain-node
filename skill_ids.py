@@ -37,7 +37,7 @@ AGENTS = {
 }
 UNKNOWN = {'unknown','unavailable','undefined','assistant','n/a','not recorded','default',
            'notebooklm','codex','pi','grok','hermes','chatgpt','bionic','windsurf','auto',''}
-ID = re.compile(r'^(?:[0-9]{8}T[0-9]{6}\.[0-9]{6}Z|UNDATED(?:[.][a-f0-9]{8}[.][0-9]{9})?)-[A-Z0-9]{1,7}-'
+ID = re.compile(r'^(?:[0-9]{8}T[0-9]{6}\.[0-9]{6}Z~?|UNDATED(?:[.][a-f0-9]{8}[.][0-9]{9})?)-[A-Z0-9]{1,7}-'
                 r'[A-Z0-9]{1,12}-[A-Z0-9]{2}-([0-9a-f]{24})$')
 
 
@@ -111,6 +111,8 @@ def public_time(v, *, native=True):
 def handle(v):
     agent, model, _ = parts(v)
     stamp=public_time(v)
+    if stamp!='UNDATED' and (v.clock_basis or v.time_basis)=='interval':
+        stamp+='~'
     # This is a sequence under one source, never a guessed day.
     if stamp=='UNDATED' and isinstance(v.source_order,int) and 0<=v.source_order<10**9:
         stamp+=f'.{v.conversation[:8]}.{v.source_order:09d}'
@@ -158,6 +160,7 @@ def locator(v):
                 sourceOrder=v.prompt_order, paired=v.paired, complete=v.complete,
                 replyDigest=v.reply_digest, replyMessages=list(v.base_refs),
                 nativeReplies=list(v.reply_refs), models=list(v.models), replyParts=list(v.reply_parts),
+                replyPhases=v.reply_phases,
                 rawKey=v.raw_key, nativeOrder=v.source_order, alignment=v.alignment, origin=v.origin,
                 channel=v.source, ledger=v.ledger_link,
                 ownerReplyState=v.owner_reply_state, bodyKey=v.body_hash, parent=v.branch_parent,

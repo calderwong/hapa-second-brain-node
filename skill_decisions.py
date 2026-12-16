@@ -246,7 +246,7 @@ def resolve(v, segments, context, acts, notes=(), verdict=None):
     return selected,provenance,human,related
 
 
-def corrections(source, items):
+def corrections(source, items, *, heads=None):
     """Append-only owner reviews. Stale citations never transfer to a different revision."""
     live={}
     previous={}
@@ -275,4 +275,6 @@ def corrections(source, items):
             mine.verify_row(c)
             live[ref]=c
         previous[ref]=c['id']
+    if heads is not None:
+        heads.update(previous)
     return live

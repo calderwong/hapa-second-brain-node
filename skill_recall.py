@@ -35,7 +35,9 @@ def response(row, joined):
         body=joined[start:start+n]
         if len(body)!=n or src.checksum(body)!=expected:
             raise ValueError('response_boundary_changed')
+        phase=(row.get('replyPhases') or 'U'*row['replyCount'])[i]
         messages.append(dict(id=ref,ordinal=i+1,role='assistant',
+                             phase={'C':'commentary','F':'final_answer','U':None}[phase],
                              model=row['models'][i] if i<len(row['models']) else None,
                              text=body))
         start+=n
@@ -99,67 +101,145 @@ class Container:
         self.precise_clocks=True
 
 
-def native_pairs(cfg,row,source_pins):
-    platform=row['harness']
-    tid=row['nativeThread']
-    if platform=='codex':
+def selected_pairs(cfg,rows,source_pins):
+    """Route many handles through the same exact joins as a one-message read."""
+    pending=defaultdict(dict)
+    for row in rows:
+        key=(row['nativeThread'],row['nativeInput'])
+        h=row['harness']
+        if key in pending[h]:
+            raise ValueError('duplicate_native_key')
+        pending[h][key]=row
+    if 'codex' in pending:
         manifest=json.loads(cfg['scope'].read_bytes())
         if src.key(manifest)!=source_pins['scope']:
             raise ValueError('wrong_codex_scope')
-        entries=[e for e in manifest['rows'] if e['key']==tid]
-        if len(entries)!=1 or entries[0]['origin'] not in ('user','realtime_voice'):
-            raise ValueError('unregistered_human_source')
-        e=entries[0]
-        file=fresh._verified_file(cfg['home'],e)
-        if not any((a,b,c)==(tid,e['origin'],file) for a,b,c in cs.registered_files(cfg['home'])):
-            raise ValueError('source_custody_changed')
-        seen=Counter()
-        events=cs.source_events(file,cfg['decoder'],e['size'],time.monotonic()+275,seen)
-        pairs=cs.codex_pairs(events,e['origin'],seen)
-        if seen['digest'] not in (row['sourceVersion'],row['currentSource']):
-            raise ValueError('unrecognized_codex_prefix')
-        for pair in pairs:
-            if str(pair.user.line)==row['nativeInput']:
-                yield pair
-        return
+        registry=set(cs.registered_files(cfg['home']))
+        wanted=pending['codex']
+        for tid in sorted({k[0] for k in wanted}):
+            entries=[e for e in manifest['rows'] if e['key']==tid]
+            if len(entries)!=1 or entries[0]['origin'] not in ('user','realtime_voice'):
+                raise ValueError('unregistered_human_source')
+            e=entries[0]
+            file=fresh._verified_file(cfg['home'],e)
+            if (tid,e['origin'],file) not in registry:
+                raise ValueError('source_custody_changed')
+            seen=Counter()
+            events=cs.source_events(file,cfg['decoder'],e['size'],time.monotonic()+275,seen)
+            pairs=cs.codex_pairs(events,e['origin'],seen)
+            for pair in pairs:
+                row=wanted.get((tid,str(pair.user.line)))
+                if row:
+                    if seen['digest'] not in (row['sourceVersion'],row['currentSource']):
+                        raise ValueError('unrecognized_codex_prefix')
+                    yield row,pair
     cfg_source=json.loads(cfg['library'].read_bytes())
     reader=Container()
-    if platform=='chatgpt':
-        if row['origin']=='openai_export':
-            for version in dict.fromkeys([row['sourceVersion'],row['currentSource']]):
-                if version:
-                    for _,_,_,_,_,pair in cr.select_chat(reader,cfg_source,thread=tid,version=version):
-                        if pair.user.key==row['nativeInput']:
-                            yield pair
-        # The exact snapshot matters; a connector page can never supply
-        # a neighboring response on an unrelated edition.
+    if 'chatgpt' in pending:
+        wanted=pending['chatgpt']
+        tids={k[0] for k in wanted}
+        single=next(iter(tids)) if len(tids)==1 else None
+        def wanted_version(row,rev):
+            return row and rev and rev in (row['sourceVersion'],row['currentSource'])
+        versions={k for row in wanted.values() if row['origin']=='openai_export'
+                  for k in (row['sourceVersion'],row['currentSource']) if k}
+        if versions:
+            for _,tid,_,rev,_,pair in cr.select_chat(reader,cfg_source,thread=single,versions=versions):
+                row=wanted.get((tid,pair.user.key))
+                if row and row['origin']=='openai_export' and wanted_version(row,rev):
+                    yield row,pair
         folders=[Path(cfg_source['chatgpt_connector'])]
         if cfg.get('inbox'):
             folders.append(cfg['inbox'])
         folders.extend(link.supplements(cfg))
         for folder in reversed(folders):
             conf=dict(cfg_source,chatgpt_connector=str(folder))
-            for _,_,_,rev,_,pair in cr.select_chat(reader,conf,thread=tid,connector_only=True):
-                if pair.user.key==row['nativeInput'] and rev in (row['sourceVersion'],row['currentSource']):
-                    yield pair
-        return
-    if platform in ('hermes','bionic','pi'):
+            for _,tid,_,rev,_,pair in cr.select_chat(reader,conf,thread=single,connector_only=True):
+                row=wanted.get((tid,pair.user.key))
+                if wanted_version(row,rev):
+                    yield row,pair
+    for platform in ('hermes','bionic','pi'):
+        if platform not in pending:
+            continue
+        wanted=pending[platform]
         adapter={'hermes':cr.hermes,'bionic':cr.bionic,'pi':cr.pi}[platform]
-        for _,native,_,rev,_,pair in adapter(reader,cfg_source):
-            if native==tid and pair.user.key==row['nativeInput'] and pair.disposition in ('answer','input'):
-                if platform in ('bionic','hermes'):
-                    # Recheck person placement. Exclude branch replays or autonomous authors.
-                    role_adapter=cr.hermes_sides if platform=='hermes' else cr.bionic_sides
-                    a=cs.compact(pair)
-                    want={pair.user.key:dict(disposition=pair.disposition if a[7] else 'unanswered',
-                          response_digest=a[8],prompt_digest=a[3],thread_ref=tid)}
-                    proof=[(root,side) for _,_,root,side in role_adapter(cfg_source,want)]
-                    if len(proof)!=1 or proof[0][1]!='person' or src.key(platform,proof[0][0])!=row['conversation']:
-                        raise ValueError('unresolved_actor')
-                yield pair
+        scope=[(h,session,rev,origin,pair) for h,session,_,rev,origin,pair in adapter(reader,cfg_source)
+               if pair.disposition in fresh.cm.VISIBLE]
+        roots=fresh.verified_people(cfg_source,scope) if platform!='pi' and scope else {}
+        for _,native,rev,_,pair in scope:
+            row=wanted.get((native,pair.user.key))
+            if not row:
+                continue
+            if platform!='pi':
+                root=roots.get(pair.user.key)
+                if not root or src.key(platform,root)!=row['conversation']:
+                    raise ValueError('unresolved_actor')
+            yield row,pair
 
 
-def resolve(cfg, index, row, *, replies=False, notes=False):
+def native_pairs(cfg,row,source_pins):
+    for _,pair in selected_pairs(cfg,[row],source_pins):
+        yield pair
+
+
+def restore(row,pair,text,answer,replies):
+    raw=brain.scrub_sensitive_text(pair.user.body)
+    observed=checked_input(row,raw)
+    if observed is None and src.checksum(raw)!=row['inputDigest']:
+        return text,answer
+    if text is None:
+        text=observed
+    if replies and row['paired'] and answer is None:
+        refs=[list(x) for x in link.source_refs(pair,row['harness'])]
+        joined='\n'.join(brain.scrub_sensitive_text(m.body) for m in pair.replies)
+        if refs==[list(x) for x in row['nativeReplies']] and cs.digest(joined)==row['responseHash']:
+            answer=joined
+    return text,answer
+
+
+def verify(cfg,index):
+    """Read back the whole index once. Store only aggregate counts, never bodies."""
+    pins=index['report']['sources']
+    inv.approved(cfg,pins)
+    successful=Counter()
+    fallback={}
+    # Retain two booleans per unresolved record, not a cross-archive transcript.
+    def observe(row,via,text,answer):
+        key=row['occurrence']
+        had_input,had_reply=fallback.get(key,(False,False))
+        if answer is not None:
+            response(row,answer)
+        ok_input=had_input or text is not None
+        ok_reply=had_reply or answer is not None or not row['paired']
+        if ok_input and ok_reply:
+            successful['total']+=1
+            successful[via]+=1
+            successful['paired']+=int(row['paired'])
+            successful['messages']+=row['replyCount']
+            fallback.pop(key,None)
+        else:
+            fallback[key]=ok_input,ok_reply
+    with closing(cs.ro(cfg['database'])) as db,sr.gateway(cfg['registry']) as g:
+        db.execute('BEGIN')
+        if g.pin!=pins['policy']:
+            raise ValueError('reevaluate_reading_policy')
+        for row in index['rows']:
+            observe(row,'owner',*owner(db,g,row,True))
+    pending=[r for r in index['rows'] if r['occurrence'] in fallback]
+    for row,pair in selected_pairs(cfg,pending,pins):
+        if row['occurrence'] in fallback:
+            observe(row,'native',*restore(row,pair,None,None,True))
+    inv.approved(cfg,pins)
+    absent=Counter()
+    for row in pending:
+        info=fallback.get(row['occurrence'])
+        if info:
+            absent[row['harness']+'.'+row['origin']+'.'+('input' if not info[0] else 'reply')]+=1
+    return {'edition':index['edition'],'verified':dict(successful),'missing':dict(absent),
+            'total':len(index['rows']),'complete':not fallback and successful['total']==len(index['rows'])}
+
+
+def resolve(cfg, index, row, *, replies=False, notes=False, source=None):
     pins=index['report']['sources']
     inv.approved(cfg,pins)
     with closing(cs.ro(cfg['database'])) as db,sr.gateway(cfg['registry']) as g:
@@ -171,17 +251,7 @@ def resolve(cfg, index, row, *, replies=False, notes=False):
     need=replies and row['paired']
     if text is None or (need and answer is None):
         for pair in native_pairs(cfg,row,pins):
-            raw=brain.scrub_sensitive_text(pair.user.body)
-            observed=checked_input(row,raw)
-            if observed is None and src.checksum(raw)!=row['inputDigest']:
-                continue
-            if text is None:
-                text=observed
-            if need and answer is None:
-                refs=[list(x) for x in link.source_refs(pair,row['harness'])]
-                joined='\n'.join(brain.scrub_sensitive_text(m.body) for m in pair.replies)
-                if refs==row['nativeReplies'] and cs.digest(joined)==row['responseHash']:
-                    answer=joined
+            text,answer=restore(row,pair,text,answer,replies)
             via='native'
             if text is not None and (not need or answer is not None):
                 break
@@ -189,6 +259,8 @@ def resolve(cfg, index, row, *, replies=False, notes=False):
         raise ValueError('original_revision_unavailable')
     evidence=dict(schema='hapa.owner-turn/2',edition=index['edition'],id=row['id'],via=via,
                   actorBasis=row['agentBasis'],at=row['at'],timeBasis=row['timeBasis'],
+                  agentCode=row['agentCode'],modelCode=row['modelCode'],harness=row['harness'],
+                  harnessCode=row['harnessCode'],interval=row['interval'],parent=row['parent'],
                   conversation=row['conversation'],position=row['position'],inputKind=row['inputKind'],
                   occurrence=row['occurrence'],revision=row['revision'],nativeThread=row['nativeThread'],
                   nativeMessage=row['nativeInput'],ownerMessage=row['inputMessage'],ownerTurn=row['ownerTurn'],
@@ -200,7 +272,7 @@ def resolve(cfg, index, row, *, replies=False, notes=False):
     if notes:
         # Always re-evaluate source and derivative holds before returning
         # interpretations. A stored ID is never authority to release a note.
-        ed=sc.load(cfg,aligned=True)
+        ed=source or sc.load(cfg,aligned=True)
         material=ed.reading.notes.get(row['occurrence'],())
         if (ed.pins!=pins or inv.lineage(material)!=row['reading']):
             raise ValueError('interpretation_source_changed')

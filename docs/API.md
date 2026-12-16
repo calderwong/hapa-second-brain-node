@@ -31,6 +31,8 @@ console.log(payload.agent_brief.summary);
 
 ## Core Reads
 
+The [human-turn lookup](HUMAN_TURN_SKILLS.md) has a local Python and CLI interface. It needs a trusted manifest, source custody and the exact full ID. Legacy neighboring-turn endpoints cannot resolve these handles. No personal payload endpoint is enabled by an activity export.
+
 - `GET /api/stats`
 - `GET /api/export/flat?format=markdown|text&limit=&max_text_chars=&full_text=0|1&include_relations=0|1&include_chunks=0|1&chunk_limit=`
 - `GET /api/context?q=&mode=hybrid|keyword|semantic|graph&source_system=&medium=&limit=`

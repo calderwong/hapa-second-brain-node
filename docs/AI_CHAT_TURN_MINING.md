@@ -1,5 +1,7 @@
 # AI Chat Turn Mining
 
+Use [human-turn skills](HUMAN_TURN_SKILLS.md) for personal activity and retrieval. The event archive described here has a broader scope. It preserves delegated work and artifacts as well as human inputs.
+
 This node mines exported AI conversations into raw source rows, paired Hapa turns, Hapa Turn Cards, attribution records, and targeted FTS rows.
 
 ## Source Paths

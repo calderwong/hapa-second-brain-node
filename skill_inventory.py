@@ -119,6 +119,10 @@ def evidence(rows,record,ed,methods):
         tally['textPairs']+=int(row['paired'] and text)
         tally['referencePairs']+=int(row['paired'] and not text)
         tally['dated']+=int(bool(row['at']))
+        tally['intervals']+=int(row['timeBasis']=='interval')
+        tally['replyParts']+=row['replyCount']
+        tally['finalParts']+=row['replyPhases'].count('F')
+        tally['commentaryParts']+=row['replyPhases'].count('C')
         tally['withSignals']+=int(bool(row['reading']['signals']))
         tally['withReadings']+=int(bool(row['reading']['sources']))
         tally['withFullReading']+=int(any('linked' in v for v in row['reading']['sources'].values()))
@@ -198,6 +202,8 @@ def validate(doc):
         study.first.verify_row(row)
         if (len(row['tags'])!=len(row['attribution']) or
                 bool(row['paired'])!=bool(row['replyCount']) or
+                len(row['replyPhases'])!=row['replyCount'] or
+                set(row['replyPhases'])-set('CFU') or
                 row['inputKind']!='text' and rules.practice(row['tags'])):
             raise ValueError('wrong_evidence_scope')
     if len(known)!=doc['report']['measured']['placements']:
