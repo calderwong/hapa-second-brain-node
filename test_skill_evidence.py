@@ -82,3 +82,47 @@ class Attribution(TestCase):
              ['R2q.code'],['S2q.code'],['V2d'])
         self.assertIn('S2q.code',tags)
         self.assertNotIn('V2d.code',tags)
+
+    def test_standalone_implementation_question_is_not_learning_by_default(self):
+        tags,*_=classify('Could you implement the new filter for the library?',
+            ['B1q.code'],['R2q.code','B2q.code'],['B2q'])
+        self.assertFalse(any(t.startswith('R') for t in tags))
+        self.assertTrue(any(t.startswith('B') for t in tags))
+        for question in ('Could you implement the filter and explain how it works?',
+                         'How do I implement the filter?',
+                         'Could you compare the filter with our previous approach?'):
+            tags,*_=classify(question,['B1q.code'],['R2q.code','B2q.code'],['B2q'])
+            self.assertTrue(any(t.startswith('R') for t in tags))
+
+    def test_quantity_request_with_limit(self):
+        tags,why,*_=classify('How many copies are you making? We only need one printed copy.',
+            ['C2c.none'],['R2q.none'],[])
+        self.assertEqual(tags,['D3d.none'])
+        self.assertEqual(why[0]['support'],'specified-choice')
+        for line in ('How many copies are you making?', 'How much have we done?'):
+            tags,*_=classify(line,['C2c.none'],['R2q.none'],[])
+            self.assertEqual(tags,['C2c.none'])
+        tags,*_=classify('How many copies are you making and why is there a limit?',
+            ['C2c.none'],['R2q.none'],[])
+        self.assertTrue(any(t.startswith('R') for t in tags))
+
+    def test_describing_roles_and_asking_are_distinct(self):
+        text='The controller should handle sorting. The database should store revisions.'
+        tags,basis,*_=classify(text,['T1q.code'],['T2q.code'],['T1q'])
+        self.assertIn('T3d.code',tags)
+        self.assertEqual(basis[0]['support'],'specified-design')
+        question='Should the controller handle sorting? Should the database store revisions?'
+        tags,*_=classify(question,['T1q.code'],['T2q.code'],['T1q'])
+        self.assertFalse(any(t[2]=='d' for t in tags))
+        tags,*_=classify('Can you tell me if we only need one copy?',
+                          ['D3q.code'],['D3q.code'],['D3q'])
+        self.assertFalse(any(t[2]=='d' for t in tags))
+
+    def test_multiple_requested_actions_and_no_review_from_type_name(self):
+        tags,why,*_=classify('Summarize the options. Then review the existing implementation.',
+                           ['E2q.code'],['E2q.code'],['E2q'])
+        self.assertTrue(any(t.startswith('V1q') for t in tags))
+        self.assertFalse(any(t.startswith('V1d') for t in tags))
+        tags,*_=classify('Write an article about automatic test results.',
+                          ['G1q.code'],['G1q.code'],['G1q'])
+        self.assertFalse(any(t.startswith('V') for t in tags))

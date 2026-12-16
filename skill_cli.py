@@ -64,12 +64,14 @@ def coverage(cfg):
     primary,pending=study.first_plan(ed,cfg['target'])
     contextual,rest=study.second_plan(ed,cfg['target'])
     actor,remaining=purpose.plan(ed,cfg['target'])
+    statements,extra=purpose.plan(ed,cfg['target'],spans=True)
+    unfinished={task[0].ref for task in extra}
     ready(cfg)
     first=set(primary)-{task[1].ref for task in pending}
     second=set(contextual)
     third=set(actor)-{task[0].ref for task in remaining}
-    common=first&second&third
-    if (first|second|third)-cohort.keys():
+    common=(first&second&third)-unfinished
+    if (first|second|third|unfinished|set(statements))-cohort.keys():
         raise ValueError('coverage_unknown_input')
     channels=defaultdict(Counter)
     clocks=Counter()
@@ -93,7 +95,7 @@ def coverage(cfg):
             c.setdefault(k,0)
     denom=len(cohort)
     need=bool(pending or rest)
-    compile_ok=common==set(cohort) and not need and not remaining and denom>0
+    compile_ok=common==set(cohort) and not need and not remaining and not extra and denom>0
     latest=head=None
     if inv.pointer(cfg).exists():
         latest,head=inv.current(cfg,check=False)
@@ -112,10 +114,12 @@ def coverage(cfg):
                 humanComplete=len(first),humanPendingParts=len(pending),
                 contextComplete=len(second),contextPending=len(rest),
                 roleComplete=len(third),rolePendingParts=len(remaining),
+                statementInputs=len(set(statements)|unfinished),statementComplete=len(set(statements)-unfinished),
+                statementsRead=sum(len(v) for v in statements.values()),statementPending=len(extra),
                 allReadings=len(common),readingsComplete=compile_ok,
                 installed=head['edition'] if head else None,installedMatches=current,
                 next=('skill_study.py' if need else 'skill_purpose.py' if remaining else
-                      'no_text_inputs' if not denom else 'verify-links' if current else 'build'))
+                      'skill_purpose.py --spans' if extra else 'no_text_inputs' if not denom else 'verify-links' if current else 'build'))
 
 
 def build(cfg, progress=emit):
@@ -286,6 +290,7 @@ def dispatch(args):
         return dict(find.summary(row),**{k:row[k] for k in keys},edition=index['edition'],
                     previous=earlier,previousBasis=parent[1] if earlier else None,nextInputs=following,
                     roleCheck=row.get('actorChecks'),roleWindows=row.get('actorWindows'),
+                    statements=row.get('statements'),
                     inputProfiles=ids.input_profiles(row),inputProfile=row.get('inputProfile'),
                     nativeTurn=(row.get('runWindow') or {}).get('turn'))
     if args.operation=='review':

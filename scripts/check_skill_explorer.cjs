@@ -97,6 +97,15 @@ async function run(){
     assert.equal(await p.locator('#unsealed mark').textContent(),'refraction');
     await reveal.click();
     assert.equal(await p.locator('#unsealed mark').count(),0);
+    await p.locator('#statement-parts summary').click();
+    const parts=p.locator('#statement-parts button');
+    assert.equal(await parts.count(),2);
+    await parts.first().click();
+    assert.equal(await p.locator('#unsealed mark').textContent(),'How does');
+    await parts.last().click();
+    assert.equal(await p.locator('#unsealed mark').textContent(),'refraction work?');
+    await reveal.click();
+    assert.equal(await parts.last().getAttribute('aria-pressed'),'false');
     await p.getByRole('button',{name:'Clear loaded text'}).click();
     assert.equal(await p.locator('#unsealed').count(),0);
   }

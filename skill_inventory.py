@@ -113,13 +113,13 @@ def lineage(notes):
                 interpretation=src.key(sorted(n.pin() for n in notes)))
 
 
-def create_row(item,place,notes,linked,project_match,primary,context,review,*,actor_records=None,previous=None):
+def create_row(item,place,notes,linked,project_match,primary,context,review,*,actor_records=None,previous=None,statements=()):
     acts,projects=anchors_for(item,project_match)
     readings=(item,primary,context,acts,notes,review)
     if actor_records is None:
         tags,basis,first,later=rules.resolve(*readings)
     else:
-        tags,basis,first,later=evidence_rules.reconcile(*readings,actor_records)
+        tags,basis,first,later=evidence_rules.reconcile(*readings,actor_records,statements=statements)
     reply=item.response or ''
     # Reported activity on the assistant side is a context cue. Never a human tag.
     responses=sorted({a[0] for a in sa.analyze(reply,speaker='assistant')}) if reply else []
@@ -131,6 +131,9 @@ def create_row(item,place,notes,linked,project_match,primary,context,review,*,ac
              tags=tags,attribution=basis,primary=first,contextual=later,
              previous=previous,actorChecks=evidence_rules.actions(actor_records or (),acts),
              actorWindows=[p['window'] for p in actor_records or ()],
+             inputCharacters=len(item.request or ''),
+             statements=[dict(start=u['a'],end=u['b'],labels=u['labels'],window=u['window'])
+                         for u in statements],
              sourceWindows=[p['window'] for p in primary],
              contextWindow=context['window'] if context else None,
              sourceLabels=sorted({x[0] for x in acts}),
@@ -147,6 +150,10 @@ def evidence(rows,record,ed,methods):
         text=row['inputKind']=='text'
         tally['placements']+=1
         tally['roleRead']+=int(bool(row.get('actorWindows')))
+        tally['statementInputs']+=int(bool(row.get('statements')))
+        tally['statementsRead']+=len(row.get('statements',()))
+        tally['statementLabels']+=sum(bool(a.get('unit')) for a in row['attribution'])
+        tally['anchoredLabels']+=sum(bool(a.get('unit') or a.get('clause')) for a in row['attribution'])
         tally['linkedPrevious']+=int(bool(row.get('previous')))
         tally['textInputs']+=int(text)
         tally['nontext']+=int(not text)
@@ -184,17 +191,18 @@ def methods():
     base=Path(__file__).resolve().parent
     files=('skill_sources.py','skill_readings.py','skill_alignment.py','skill_study.py','skill_actions.py',
            'skill_grammar.py','skill_decisions.py','skill_ids.py','skill_mine.py','skill_refresh.py',
-           'skill_purpose.py','skill_intent.py','skill_evidence.py','skill_paths.py',
+           'skill_purpose.py','skill_intent.py','skill_focus.py','skill_evidence.py','skill_paths.py',
            'skill_topics.json','skill_runs.py','skill_scaffold.py','skill_judge.py','skill_rubric.py','skill_inventory.py',
            'contribution_metrics.py','contribution_sources.py','contribution_report.py')
     return dict(first=study.first.version(),context=study.context_version(),decisions=rules.SCHEMA,
-                roles=purpose.intent.version(),evidence=evidence_rules.REVISION,
+                roles=purpose.intent.version(),statements=purpose.focus.version(),evidence=evidence_rules.REVISION,
                 implementation={f:reading.file_pin(base/f) for f in files})
 
 
 def compile_index(cfg,ed,previous=None,progress=None):
     human,related=study.aligned(ed,cfg['target'])
     actor=purpose.aligned(ed,cfg['target'])
+    parts=purpose.aligned(ed,cfg['target'],spans=True)
     ancestors=paths.links(ed)
     place=placements(ed.items)
     changed=rules.corrections(cfg.get('corrections'),ed.items)
@@ -206,7 +214,7 @@ def compile_index(cfg,ed,previous=None,progress=None):
     for ref,v in sorted(ed.items.items(),key=lambda item:ids.handle(item[1])):
         row=create_row(v,place[ref],ed.reading.notes.get(ref,()),proof.get(ref),match,
                        human.get(ref,()),related.get(ref),changed.get(ref),
-                       actor_records=actor.get(ref,()),previous=ancestors.get(ref))
+                       actor_records=actor.get(ref,()),previous=ancestors.get(ref),statements=parts.get(ref,()))
         row['noteRoute']=reading.route(ed.reading,ref)
         rows.append(row)
         if progress and len(rows)%2000==0:
@@ -223,6 +231,24 @@ def compile_index(cfg,ed,previous=None,progress=None):
              catalog=[r['key'] for r in ed.projects])
     validate(doc)
     return doc
+
+
+def validate_statements(row):
+    units=row['statements']
+    if units and (row['inputKind']!='text' or not 2<=len(units)<=12):
+        raise ValueError('wrong_statement_count')
+    windows=set()
+    end=0
+    for unit in units:
+        a,b=unit['start'],unit['end']
+        if not end<=a<b<=row['inputCharacters'] or not re.fullmatch('[0-9a-f]{64}',unit['window']):
+            raise ValueError('wrong_statement_position')
+        purpose.intent.validate(unit['labels'])
+        windows.add((a,b))
+        end=b
+    for check in row['attribution']:
+        if check.get('unit') and tuple(check['unit']) not in windows:
+            raise ValueError('unverified_statement')
 
 
 def validate(doc):
@@ -245,6 +271,8 @@ def validate(doc):
                 raise ValueError('ambiguous_label')
             labels.add(label)
         study.first.verify_row(row)
+        if 'statements' in doc['report'].get('methods',{}):
+            validate_statements(row)
         trace=row.get('runWindow')
         if trace:
             import skill_runs

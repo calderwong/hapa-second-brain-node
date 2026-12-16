@@ -118,6 +118,17 @@ class SparseRetrieval(unittest.TestCase):
             self.assertEqual((m['text'],m['referenceOnly'],m['allReadings']),(6,1,4))
             self.assertFalse(m['readingsComplete'])
             self.assertEqual(m['next'],'skill_study.py')
+        selected={turns[2].ref:[None],turns[3].ref:[None,None]}
+        with TemporaryDirectory() as directory, patch.object(cli.sc,'load',return_value=ed), \
+             patch('skill_study.first_plan',return_value=(full,[])), \
+             patch('skill_study.second_plan',return_value=(full,[])), \
+             patch('skill_purpose.plan',side_effect=[(full,[]),(selected,[(turns[2],),(turns[4],)])]):
+            self.cfg['target']=Path(directory)
+            m=cli.coverage(self.cfg)
+            self.assertEqual((m['statementInputs'],m['statementComplete'],m['statementPending']),(3,1,2))
+            self.assertEqual((m['statementsRead'],m['allReadings']),(3,4))
+            self.assertFalse(m['readingsComplete'])
+            self.assertEqual(m['next'],'skill_purpose.py --spans')
 
     def test_duplicates_rejected_before_opening_sources(self):
         with self.assertRaisesRegex(ValueError,'duplicate_handle_or_alias'):

@@ -72,7 +72,8 @@ def render(index,config):
                      run.get('turn'),child,run.get('archiveCount',r['replyCount'])-r['replyCount'],
                      [slots[r['previous'][0]],r['previous'][1]] if r.get('previous') else None,
                      r.get('primary'),r.get('contextual'),r.get('actorChecks'),seals(r),
-                     inv.mention_group(r) if r['inputKind']=='text' else None,pointers(r)])
+                     inv.mention_group(r) if r['inputKind']=='text' else None,pointers(r),
+                     [[s['start'],s['end'],s['labels']] for s in r.get('statements',())]])
     topics={k:{'topic':v['topic'],'area':v['area'] if k!='other' else None}
             for k,v in rules.SUBJECTS.items()}
     topics['none']=dict(topic='Subject not specified',area=None)

@@ -12,7 +12,7 @@ import skill_actions as cue
 import skill_rubric as vocab
 from skill_intent import validate
 
-REVISION='hapa.role-bound-actions/3'
+REVISION='hapa.role-bound-actions/4'
 
 
 def actions(records,spans):
@@ -78,7 +78,7 @@ FAILURE=re.compile(
     r"\b(?:(?:(?:has|have|does|did|is|are|was|were)(?:n't| not)|is still|still)"
     r" (?:work(?:ing)?|match(?:ing)?|chang(?:ed?|ing)|updat(?:ed?|ing)|mov(?:ed?|ing)|"
     r"shown?|showing|load(?:ing)?|visible|missing|correct|stuck|open(?:ing)?|included)|"
-    r"(?:too|very) (?:slow|fast|small|large|abstract|low|high|confusing|hard)|"
+    r"(?:too|very|so|excessively|unusually|unexpectedly) (?:slow|fast|small|large|abstract|low|high|confusing|hard)|"
     r"(?:gets?|is|are|seems?) (?:stuck|broken|clipped|cut off|incorrect|wrong|overlapping|incomplete)|"
     r"(?:you|the (?:app|output|answer|result)) (?:missed|overlooked|left out|forgot|misunderstood)|"
     r"(?:you|we) .{0,100}\b(?:cut|dropped|lost|omitted|removed) .{1,90}\b(?:without|but|when|from)|"
@@ -103,7 +103,11 @@ def observation(text,raw,readings):
         if ('?' in clause or len(clause.split())<4 or
             re.match(r"^(?:if|whether|unless|suppose|why|what|when|could|is|are|did|do|can|"
                      r"check|verify|find|tell|please|would|it might|imagine)\b",clause) or
-            re.search(r"\b(?:if|whether|in case|make sure|unless|ensure|avoid|so that|otherwise)\b",clause)):
+            re.search(r"\b(?:if|whether|in case|make sure|unless|ensure|avoid|so that|would|could|might)\b",clause) or
+            re.match(r"^(?:look for|get rid of|remove|fix|prevent|correct|eliminate|address)\b",clause) or
+            (re.search(r"\botherwise\b",clause) and not (
+                raw['debug'] and raw['review'] and
+                re.match(r"^otherwise (?:it|they|these|those|the \w+) (?:get|gets|is|are) stuck\b",clause)))):
             continue
         after=text[start+len(line):].lstrip()
         if after.startswith('?') or re.match(r"^(?:how|where|would|should|which)\b",clause):
@@ -263,6 +267,104 @@ def statement_evidence(v,units,raw,candidates,human,related,early,late,checks):
                             code+role+'.'+topic,provenance(why,code+role,checks))
 
 
+# Questions can request a fact, a service, or the status of an assignment.
+# Resolve only disagreements with a concrete clause and its speaker. A
+# question mark, an artifact's subject, or an answer's length cannot decide.
+OPERATION=re.compile(
+    r"^(?:(?:please|now|ok|also|and|then|just|actually|first|so)\b[ ,:.-]*){0,5}"
+    r"(?:(?:can|could|would|will) (?:you|we) |i (?:want|need) you to |i'd like you to |let's )?"
+    r"(?:(?:please|now|also|just|actually|first)\s+){0,3}"
+    r"(build|implement|make|integrate|extend|rewrite|update|create|generate|design|draw|render|"
+    r"deploy|publish|write|add|edit|remove|move|compile|fix|run|open|install|package|"
+    r"export|send|save|convert|resize|translate|continue)\b")
+INQUIRY=re.compile(
+    r"\b(?:why|what|how|which|whether|when|where|who|research|find|investigate|study|compare|"
+    r"look (?:up|into|through|for)|learn|discover|teach|explain|evidence|understand|test|sources?|"
+    r"data (?:on|about)|alternatives?|examples?|references?|report|overview|explore|analysis|"
+    r"analyze|analyse|possib(?:le|ility)|options?|recommend|advice)\b")
+JOB_COUNT=re.compile(
+    r"^(?:ok[, ]+)?how (?:many|much)(?: [\w'-]+){0,7} (?:are (?:you|we) "
+    r"(?:making|producing|doing|processing|building|running|planning|creating)|"
+    r"have (?:you|we) (?:done|finished|completed|processed|run|made|built))\b")
+EXPLICIT_REVIEW=re.compile(
+    r"^(?:(?:ok|now|first|and|then|also|please|just|in addition|actually|so)\b[ ,:.-]*){0,6}"
+    r"(?:(?:can|could|would|will) you |i (?:want|need) you to |let's )?"
+    r"(?:please )?(review|evaluate|critique|inspect|audit|verify|validate|assess|test)\b"
+    r"(?! (?:is|was|for|data|case|cases|file|suite|results?)\b)\s+\S+")
+CHOICE=re.compile(
+    r"\b(?:(?:we|i) (?:only (?:need|want)|need only|want only|prefer|choose|have decided|"
+    r"require|want to (?:keep|limit|preserve|focus|prioriti[sz]e|exclude|restrict))\b|"
+    r"(?:must|shall) (?:always |never |only )?(?:stay|be|remain|keep|include|exclude|have|use)\b|"
+    r"(?:we|i) (?:need|want) (?:no more than|at most|at least|exactly|just)\b)")
+ROLE_MODEL=re.compile(
+    r"^(?:the )?[\w-]+(?: [\w-]+){0,6} (?:should|must|will) "
+    r"(?:be (?:in charge of|responsible for|the (?:source|owner))|manage|own|hold|contain|"
+    r"control|provide|coordinate|store|run|enforce|handle)\b")
+HYPOTHETICAL=re.compile(
+    r"\b(?:whether|if|might|could|suppose|imagine|perhaps|maybe|what|unless|"
+    r"do you think|should we|do we|can you|decide (?:if|how)|tell me)\b")
+
+def anchor_span(family,mode,reason,line,start):
+    left=len(line)-len(line.lstrip())
+    end=len(line.rstrip())
+    return (family,mode,reason,start+left,start+end,sorted({k for k,_,_ in cue.anchors(line)}),[])
+
+
+def instructions(v,raw,candidates,human,related,early,late,checks):
+    if rules.QUOTED.search(v.request):
+        return
+    normalized=cue.clean(v.request)
+    text=normalized.strip()
+    lines=[]
+    for start,line,_ in cue.clauses(normalized):
+        if not line.strip() or len(line)>950:
+            continue
+        question=normalized[start+len(line):].lstrip().startswith('?') or '?' in line
+        lines.append((start,line,question))
+    def witness(f):
+        return int(f in early)+int(f in late)+int(any(vocab.CODES[a[:2]][0]==f for a in checks))
+    restrict=None
+    blueprint=[]
+    for start,line,question in lines:
+        clause=line.strip()
+        request=cue.REQUEST.search(clause)
+        imperative=clause
+        if (request and request.start()<85 and
+                not HYPOTHETICAL.search(clause[:request.start()]) and
+                not re.search(r"\b(?:said|says|asked|told|don't|not|example|pretend|write|quote)\b",
+                              clause[:request.start()])):
+            imperative=clause[request.start():]
+        if ('review' not in candidates and EXPLICIT_REVIEW.match(imperative)
+                and any(s[1]=='asked' and start<=s[3]<start+len(line) for s in raw['review'])
+                and any(t[2]=='q' for _,_,t,_ in candidates.values())):
+            anchor=anchor_span('review','asked','inspect',line,start)
+            stronger(candidates,'review','V1','q',[anchor],human,related,early,late,checks,'direct-command',8)
+        if question or HYPOTHETICAL.search(clause):
+            continue
+        if CHOICE.search(clause) and not restrict:
+            restrict=anchor_span('decide','demonstrated','criterion',line,start)
+        if ROLE_MODEL.match(clause):
+            blueprint.append(anchor_span('design','demonstrated','model',line,start))
+    if (restrict and (witness('decide') or raw['decide'] or (len(lines)>1 and JOB_COUNT.match(text)))
+            and not any(t[0]=='D' and t[2]=='d' for _,_,t,_ in candidates.values())):
+        stronger(candidates,'decide','D3','d',[restrict],human,related,early,late,checks,'specified-choice',11)
+    if len(blueprint)>=2 and witness('design'):
+        stronger(candidates,'design','T3','d',blueprint,human,related,early,late,checks,'specified-design',12)
+    claim=candidates.get('research')
+    if not claim or claim[2][:3]!='R2q':
+        return
+    count=JOB_COUNT.match(text)
+    if count and not INQUIRY.search(text[count.end():]):
+        if len(candidates)>1 or len(lines)==1:
+            candidates.pop('research')
+            return not candidates
+    elif (OPERATION.match(text) and not INQUIRY.search(text) and not raw['research']
+          and witness('research')<=1 and not claim[3].get('statement')
+          and any(f in ('generate','build','design','apply','sync','debug') and witness(f)>=2
+                  and record[2][2]=='q' for f,record in candidates.items())):
+        candidates.pop('research')
+
+
 def reconcile(v,segments,context,acts,notes,review,records,statements=()):
     tags,reasons,human,related=rules.resolve(v,segments,context,acts,notes,review)
     if v.input_kind!='text' or review:
@@ -366,7 +468,19 @@ def reconcile(v,segments,context,acts,notes,review,records,statements=()):
         candidates[family]=(score,rank,tag,provenance(basis,tag,checks))
     check_clauses(v,raw,candidates,human,related,early,late,checks)
     statement_evidence(v,statements,raw,candidates,human,related,early,late,checks)
-    ranked=sorted(candidates.values(),key=lambda z:(-z[0],z[1]))[:3]
+    if instructions(v,raw,candidates,human,related,early,late,checks):
+        return ['C2c.none'],[{'support':'context-or-unclear','agreement':'rule','clause':None}],human,related
+    ranked=sorted(candidates.values(),key=lambda z:(-z[0],z[1]))
+    # At most three labels. When two directly supported actions in the
+    # author's own voice would be crowded out by requests, retain them
+    # alongside the best-supported requested action.
+    if len(ranked)>3:
+        shown=[entry for entry in ranked if entry[2][2]=='d' and
+               (entry[3]['support'] in ('specified-choice','specified-design','review-observation')
+                or entry[3]['agreement'] in ('exact','family') and entry[0]>=9)]
+        if len(shown)>=2:
+            ranked=shown[:2]+[entry for entry in ranked if entry not in shown[:2]]
+    ranked=ranked[:3]
     if ranked:
         ranked.sort(key=lambda z:z[1])
         tags=[x[2] for x in ranked]

@@ -72,12 +72,26 @@ def explorer_fixture():
     doc,_=fixture()
     row=next(r for r in doc['rows'] if 'R2q.physics' in r['tags'])
     row['attribution'][row['tags'].index('R2q.physics')]['unit']=[9,19]
+    row['statements']=[dict(start=0,end=8,labels=['E1q']),dict(start=9,end=25,labels=['R2q'])]
     row['reading']=inv.lineage([skill_readings.Note('sol','synthetic','prism',
                                  '🌈 <style>not markup</style>',basis='linked')])
     return doc
 
 
 class Inventory(TestCase):
+    def test_statement_order_and_displayed_evidence_are_bound(self):
+        row=next(r for r in explorer_fixture()['rows'] if 'statements' in r)
+        row['inputCharacters']=25
+        for unit in row['statements']:
+            unit['window']='f'*64
+        with self.assertRaisesRegex(ValueError,'unverified_statement'):
+            inv.validate_statements(row)
+        row['statements'][1]['end']=19
+        inv.validate_statements(row)
+        row['statements'].reverse()
+        with self.assertRaisesRegex(ValueError,'wrong_statement_position'):
+            inv.validate_statements(row)
+
     def test_verified_finder_excludes_note_and_response_text(self):
         import skill_explorer as explorer
         doc=explorer_fixture()

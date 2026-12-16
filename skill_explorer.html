@@ -134,17 +134,17 @@ function button(s,fn,cls=''){const b=el('button',s,cls);b.type='button';b.addEve
 const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','input-run-family':'configured run family','input-run-product':'configured client','input-message-product':'model recorded on the human message','multiple-input-profiles':'multiple run profiles','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
 const roles={q:'Asked',d:'Demonstrated',r:'Reported',c:'Context'},states={
  'later-run-only':'Later run only','linked':'Linked reply','no-visible-text':'No visible reply','nonterminal':'No closing event','partial':'Partial reply','open':'Turn in progress'};
-const label=f=>f[0].toUpperCase()+f.slice(1),support={'actor-reading':'Human role check','actor+clause':'Role check and human phrase','review-observation':'Result compared with expectation','direct-command':'Explicit instruction','both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
+const label=f=>f[0].toUpperCase()+f.slice(1),support={'specified-choice':'The author sets a requirement','specified-design':'The author assigns responsibilities','statement+actor':'Matching statement and role reading','statement+clause':'Matching statement and wording cue','actor-reading':'Human role check','actor+clause':'Role check and human phrase','review-observation':'Result compared with expectation','direct-command':'Explicit instruction','both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
 const areas=Object.values(db.topics).map(x=>x.area||'general');
 function options(k,all,arr){const select=$(k),prev=select.value;select.replaceChildren(new Option(all,''));for(const [key,name] of arr)select.append(new Option(name,key));if(Array.from(select.options).some(o=>o.value===prev))select.value=prev}
 const unique=arr=>[...new Set(arr)].sort(),byName=(a,b)=>a[1].localeCompare(b[1]);
-const data=db.rows.map(([id,thread,pos,length,raw,state,parts,words,replyWords,reading,time,agentFrom,source,projects,type,cards,finals,comments,aliases,run,children,excluded,previous,first,later,actor,seals,mention,points])=>{
+const data=db.rows.map(([id,thread,pos,length,raw,state,parts,words,replyWords,reading,time,agentFrom,source,projects,type,cards,finals,comments,aliases,run,children,excluded,previous,first,later,actor,seals,mention,points,statements=[]])=>{
  const [stamp,agent,model,harness]=id.split('-');
  const tags=raw.map(v=>{const [a,key]=v.split('.'),code=a.slice(0,2),role=a[2],[family,desc]=db.codes[code],topic=db.topics[key];return {code,role,family,desc,key,subject:topic.topic,area:topic.area||'general'}});
  const day=stamp.startsWith('UNDATED')?'':stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
  const hour=day?stamp.slice(9,11)+':'+stamp.slice(11,13)+':'+stamp.slice(13,15)+(time==='interval'?'~':''):'';
  const keys=projects.map(i=>db.projects[i]),search=[id,run||'',...aliases,...keys,...tags.flatMap(t=>[t.code,t.family,t.desc,t.key,t.subject])].join(' ').toLowerCase();
- return {id,stamp,thread,pos,length,tags,state,parts,words,replyWords,reading,time,agentFrom,source,keys,type,cards,finals,comments,aliases,run,children,excluded,previous,first,later,actor,seals,mention,points,next:[],day,hour,agent,model,harness,search}
+ return {id,stamp,thread,pos,length,tags,state,parts,words,replyWords,reading,time,agentFrom,source,keys,type,cards,finals,comments,aliases,run,children,excluded,previous,first,later,actor,seals,mention,points,statements,next:[],day,hour,agent,model,harness,search}
 });
 for(const r of data)if(r.previous)data[r.previous[0]].next.push(r);
 for(const r of data)r.next.sort((a,b)=>a.pos-b.pos||a.id.localeCompare(b.id));
@@ -333,25 +333,37 @@ function content(p,x){
  const box=el('div','','group');box.id='unsealed';
  box.append(el('h3','Human input'));
  const r=byId.get(x.id),body=el('p',x.user.text||'No authored text in the source.');
- if(r.points?.length&&x.user.text){
+ if((r.points?.length||r.statements.length)&&x.user.text){
   // Python offsets count Unicode code points. JS string indices use UTF-16.
   const letters=Array.from(x.user.text),picks=el('div','','jump-to');
-  r.points.forEach((pos,i)=>{
-   if(!pos)return;
-   const [a,b,kind]=pos;
-   if(!r.tags[i]||!Number.isInteger(a)||!Number.isInteger(b)||a<0||a>=b||b>letters.length)return;
-   const btn=button(label(r.tags[i].family)+' · '+kind,()=>{
+  const parts=el('div','','jump-to');
+  function highlight(group,name,a,b){
+   if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||a>=b||b>letters.length)return;
+   const btn=button(name,()=>{
     const active=btn.getAttribute('aria-pressed')==='true';
-    for(const other of picks.children)other.setAttribute('aria-pressed','false');
+    for(const other of [...picks.children,...parts.children])other.setAttribute('aria-pressed','false');
     if(active){body.textContent=x.user.text;return}
     const mark=el('mark',letters.slice(a,b).join(''));
     btn.setAttribute('aria-pressed','true');
     body.replaceChildren(letters.slice(0,a).join(''),mark,letters.slice(b).join(''));
     mark.scrollIntoView({block:'nearest'})
    });
-   btn.setAttribute('aria-pressed','false');picks.append(btn)
+   btn.setAttribute('aria-pressed','false');group.append(btn)
+  }
+  r.points?.forEach((pos,i)=>{
+   if(pos&&r.tags[i])highlight(picks,label(r.tags[i].family)+' · '+pos[2],pos[0],pos[1])
   });
   if(picks.children.length)box.append(el('p','Choose a label to highlight its supporting statement or a shorter wording cue. Read the full input for context.','small'),picks)
+  if(r.statements.length){
+   const all=el('details');all.id='statement-parts';
+   all.append(el('summary','Inspect '+unit(r.statements.length,'passage')),
+     el('p','The reader considered each passage separately. Select one to see its wording. Only the labels above count toward the totals.','small'));
+   r.statements.forEach(([a,b,list],i)=>{
+    const actions=list.map(t=>label(db.codes[t.slice(0,2)][0])+' · '+roles[t[2]]).join(', ');
+    highlight(parts,(i+1)+'. '+(actions||'No action identified'),a,b)
+   });
+   all.append(parts);box.append(all)
+  }
  }
  box.append(body);
  const hide=button('Clear loaded text',()=>{loading++;messages.clear();detail()});
@@ -406,7 +418,7 @@ function judgments(a,r){
    group.append(el('p',code+' · '+roles[part[2]]+' · '+db.codes[code][1]+(key?' · '+db.topics[key].topic:''),'small'))
   }
  }
- group.append(el('p','One input contributes at most once per activity. The role check separates a judgment or choice from a request or a report. All three readings can be revised.','small'));
+ group.append(el('p','One input contributes at most once per activity. The role check separates a judgment or choice from a request or a report. The extra passage checks help locate evidence inside a longer request. The owner can correct these readings.','small'));
  a.append(group)
 }
 function detail(){
