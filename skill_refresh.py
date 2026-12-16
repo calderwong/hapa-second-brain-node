@@ -1,0 +1,224 @@
+"""Reconcile source revisions in the owner's read-only skill projection.
+
+Freeze native source boundaries and stream *only* the required Codex rollouts.
+Preserve the old contribution edition. A receipt is never a replacement for
+the authorized original. Nothing here writes into ingestion or restarts it.
+"""
+from collections import Counter, defaultdict
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+
+import contribution_metrics as cm
+import contribution_report as cr
+import contribution_sources as cs
+import second_brain as brain
+import skill_sources as src
+
+SCHEMA = "hapa.contribution-scope.v2"
+PRIOR = 'a7eb39f13017f3df0cc4b13497e5bf553c2049ba315d9d1e6f59b504929efc7c'
+REVISED = '07e646cc79eeff75e82922b6e0320c5b09ff50a77dc951837cca34358370bf5d'
+
+
+def stable_json(x):
+    return json.dumps(x, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+
+
+def snapshot(home, receipts, target):
+    """Metadata only, bounded, no payload, never re-freeze an existing snapshot."""
+    cm.require_home(target)
+    prior = json.loads((receipts/'scope.json').read_bytes())
+    version = cs.digest(Path(cs.__file__).read_text())
+    if prior['version'] != version and (prior['version'], version) != (PRIOR, REVISED):
+        raise ValueError('wrong_contribution_reader')
+    old = {r['key']: r for r in prior['rows']}
+    if target.exists():
+        manifest = json.loads(target.read_bytes())
+        if manifest['schema'] != SCHEMA or manifest['reader'] != version or manifest['prior'] != src.key(prior):
+            raise ValueError('invalid_scope_or_reader')
+        return manifest
+    manifest = dict(schema=SCHEMA, reader=version, prior=src.key(prior), at=brain.now_iso(),
+                    rows=cs.frozen(list(cs.registered_files(home))))
+    if len({x['key'] for x in manifest['rows']}) != len(manifest['rows']):
+        raise ValueError('duplicate_session')
+    if old.keys()-{r['key'] for r in manifest['rows']}:
+        raise ValueError('missing_prior_session')
+    cs.atomic(target, manifest)
+    return manifest
+
+
+def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, *,
+                  root=None, pending=False, input_time=None, priority=False):
+    ref = src.key(platform, tid, native)
+    old = items.get(ref)
+    if pair.disposition not in cm.VISIBLE:
+        counts[platform+'.skipped.'+pair.disposition] += 1
+        return
+    raw = brain.scrub_sensitive_text(pair.user.body)
+    if not raw.strip() or not cs.authored_text(raw).strip():
+        counts[platform+'.empty'] += 1
+        return
+    digest = src.checksum(raw)
+    reply = '\n'.join(brain.scrub_sensitive_text(m.body) for m in pair.replies)
+    has_words = bool(brain.word_count(reply))
+    if old and old.digest != digest:
+        # A short connector excerpt cannot supersede the verified full input.
+        counts[platform+'.differentInput'] += 1
+        return
+    if old and platform=='codex':
+        old.prompt_order = pair.user.line
+    if old and (old.native_thread != tid or str(old.input_id) != native):
+        raise ValueError('occurrence_identity_mismatch')
+    refs = [(str(m.line) if platform == 'codex' else m.key, m.key,
+             src.checksum(brain.scrub_sensitive_text(m.body))) for m in pair.replies]
+    models = [m.model or None for m in pair.replies]
+    if old and old.paired:
+        if old.reply_digest == src.checksum(reply):
+            old.answer(reply, refs, models if any(models) else ())
+            if old.source == 'unresolved':
+                old.accept(raw, 'reconciled')
+            return
+        if not (priority and has_words and old.origin.startswith('connector_interval')
+                and origin == 'connector_interval' and old.response and
+                cs.normalized(reply).startswith(cs.normalized(old.response))):
+            counts[platform+'.differentReply'] += 1
+            return
+        counts[platform+'.extendedReply'] += 1
+    if old and not old.paired and (not has_words or pending):
+        if old.source == 'unresolved':
+            old.accept(raw, 'reconciled')
+        return
+    if pending:
+        counts[platform+'.inProgress'] += 1
+    if not old:
+        counts[platform+'.new'] += 1
+    elif not old.paired:
+        counts[platform+'.late'] += 1
+    paired = has_words and not pending
+    # Keep the canonical link to the existing record. No invented turn IDs.
+    v = src.Item(ref, platform, old.thread if old else root or tid,
+                 old.when if old else input_time or pair.user.stamp,
+                 origin, old.turn if old else None, old.message if old else None,
+                 paired, digest, src.checksum(reply) if paired else None, input_id=native,
+                 native_thread=tid, native_source=revision, complete=bool(paired and pair.terminal),
+                 owner_turn=old.owner_turn if old else None, order=old.order if old else 0)
+    if not v.accept(raw, 'pending' if pending else 'refreshed'):
+        raise ValueError('unrecognized_authorship')
+    v.prompt_order = pair.user.line if platform == 'codex' else old.prompt_order if old else None
+    v.input_stamp = old.input_stamp if old else v.when
+    v.time_basis = ('interval' if origin.startswith('connector_interval') else
+                    'source' if v.input_stamp else 'undated')
+    if paired:
+        v.answer(reply, refs, models)
+        counts[platform+'.pairedDelta'] += int(not old or not old.paired)
+    items[ref] = v
+
+
+def _verified_file(home, entry):
+    p = Path(entry['file'])
+    if (not p.is_absolute() or p.is_symlink() or
+        not p.resolve(strict=True).is_relative_to((home/'sessions').resolve()) or
+        not p.name.endswith((entry['key']+'.jsonl', entry['key']+'.jsonl.zst'))):
+        raise ValueError('invalid_session_locator')
+    return p
+
+
+def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpoint=None):
+    prior = json.loads((receipts/'scope.json').read_bytes())
+    old = {x['key']: x for x in prior['rows']}
+    current = {key: (origin, path) for key, origin, path in cs.registered_files(home)}
+    needed = {v.native_thread for v in items.values() if v.platform == 'codex'
+              and (v.source == 'unresolved' or (v.paired and not v.response))}
+    recorded = dt.datetime.fromisoformat(manifest['at'].replace('Z', '+00:00')).timestamp()
+    counts['sessionsFrozen'] = len(manifest['rows'])
+    for e in manifest['rows']:
+        tid, origin = e['key'], e['origin']
+        if origin not in ('user', 'realtime_voice'):
+            counts['sessionsOutsidePersonScope'] += 1
+            continue
+        if not e['file']:
+            counts['sessionsUnavailable'] += 1
+            continue
+        path = _verified_file(home, e)
+        if current.get(tid) != (origin, path):
+            raise ValueError('source_locator_changed')
+        changed = e != old.get(tid)
+        if not changed and tid not in needed:
+            counts['sessionsUnchanged'] += 1
+            continue
+        if time.monotonic()+280 >= deadline:
+            raise TimeoutError('insufficient_archive_lease')
+        seen = Counter()
+        stream = cs.source_events(path, decoder, e['size'], time.monotonic()+275, seen)
+        pairs = cs.codex_pairs(stream, origin, seen)
+        if not changed:
+            receipt = json.loads((receipts/(cs.digest(tid)+'.json')).read_bytes())
+            if receipt['item'] != e or seen['digest'] != receipt['counts']['digest']:
+                raise ValueError('session_prefix_changed')
+        elif tid in old:
+            # Require all retained native input identities and fingerprints
+            # even when the last prompt now has a response.
+            prior_inputs = {v.input_id:v.digest for v in items.values()
+                            if v.platform == 'codex' and v.native_thread == tid}
+            for pair in pairs:
+                n = str(pair.user.line)
+                if n in prior_inputs and prior_inputs[n] != src.checksum(brain.scrub_sensitive_text(pair.user.body)):
+                    raise ValueError('session_occurrence_changed')
+                prior_inputs.pop(n, None)
+            if prior_inputs:
+                raise ValueError('session_occurrences_missing')
+        counts['changedSessions' if changed else 'answerSources'] += 1
+        for pair in pairs:
+            if pair.user.body.lstrip().startswith('<external_codex_apps_writing_block_edits'):
+                continue
+            pending = pair is pairs[-1] and not pair.terminal and path.suffix != '.zst' and (
+                recorded-e['modified']/1e9 < 300)
+            _refresh_item(items, 'codex', tid, str(pair.user.line), pair, seen['digest'],
+                          'codex_archive', counts, pending=pending)
+        if checkpoint:
+            checkpoint(tid, e, seen, pairs)
+
+
+def sources(items, library, inbox, counts):
+    config = json.loads(library.read_bytes())
+    reader = type('Reader', (), {'counts': defaultdict(Counter)})()
+    for adapter in (cr.select_chat, cr.hermes, cr.pi, cr.bionic):
+        pending = []
+        for platform, tid, _, rev, origin, pair in adapter(reader, config):
+            if platform in ('hermes', 'bionic') and pair.disposition in cm.VISIBLE:
+                pending.append((platform, tid, rev, origin, pair))
+            else:
+                _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts)
+        if pending:
+            # Re-run owner placement before using any new sessions or newly
+            # available replies, including compression and branch checks.
+            by_native = {}
+            for platform, tid, rev, origin, pair in pending:
+                if pair.user.key in by_native:
+                    raise ValueError('duplicate_role_locator')
+                attrs = cs.compact(pair)
+                by_native[pair.user.key] = dict(disposition=pair.disposition if attrs[7] else 'unanswered',
+                                                response_digest=attrs[8], prompt_digest=attrs[3], thread_ref=tid)
+            roles = cr.hermes_sides if platform == 'hermes' else cr.bionic_sides
+            people = {}
+            for k, body, root, kind in roles(config, by_native):
+                if src.checksum(brain.scrub_sensitive_text(body)) != by_native[k]['prompt_digest']:
+                    raise ValueError('actor_source_changed')
+                if kind == 'person':
+                    people[k] = root
+            for platform, tid, rev, origin, pair in pending:
+                if pair.user.key in people:
+                    _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts,
+                                  root=people[pair.user.key])
+                else:
+                    counts[platform+'.roleExcluded'] += 1
+    if inbox:
+        override = dict(config, chatgpt_connector=str(inbox))
+        for platform, tid, _, rev, origin, pair in cr.select_chat(reader, override):
+            if origin.startswith('connector_interval'):
+                _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts, priority=True)
+    return reader.counts

@@ -52,6 +52,13 @@ class Item:
     structured: bool = False
     owner_turn: str | None = None
     order: int = 0
+    reply_refs: tuple = ()
+    models: tuple = ()
+    base_refs: tuple = ()
+    agent: str | None = None
+    prompt_order: int | None = None
+    time_basis: str = 'source'
+    input_stamp: str | None = None
 
     def accept(self, body, source):
         if (body is None or checksum(body) != self.digest or
@@ -62,9 +69,17 @@ class Item:
         self.source = source if self.request else 'empty'
         return True
 
-    def answer(self, text):
+    def answer(self, text, refs=(), models=(), *, owner=False):
         if text and self.paired and self.reply_digest == checksum(text):
             self.response = text
+            if owner:
+                self.base_refs = tuple(refs)
+            elif refs:
+                self.reply_refs = tuple(refs)
+            if models and (not owner or not self.models):
+                self.models = tuple(models)
+            return True
+        return False
 
     @property
     def conversation(self):
@@ -75,7 +90,9 @@ class Item:
         # Include occurrence ID, effective attribution, text AND released reply.
         return key(self.ref, self.conversation, self.turn, self.message, self.when,
                    self.digest, self.reply_digest, self.paired, self.origin, self.complete,
-                   self.native_source, self.input_id, self.owner_turn, self.order)
+                   self.native_source, self.input_id, self.owner_turn, self.order,
+                   self.reply_refs, self.base_refs, self.models, self.agent, self.prompt_order,
+                   self.time_basis, self.input_stamp)
 
     @property
     def presentation(self):
@@ -108,7 +125,7 @@ def collect(c):
     for row in c.execute("""
             SELECT o.*, m.content_text, m.role, m.platform AS channel,
                    t.user_message_id, t.thread_id AS owner_thread, m.thread_id AS message_thread,
-                   t.turn_index
+                   t.turn_index, m.message_index
             FROM contribution_occurrences o
             LEFT JOIN ai_chat_messages m ON m.message_id=o.message_id
             LEFT JOIN ai_chat_turns t ON t.turn_id=o.turn_id
@@ -132,14 +149,17 @@ def collect(c):
                     row['prompt_digest'], row['response_digest'] if pair else None,
                     input_id=row['input_ref'], native_thread=row['thread_ref'],
                     native_source=row['source_digest'], complete=bool(pair and pair['complete']),
-                    owner_turn=row['turn_id'], order=row['turn_index'] or 0)
+                    owner_turn=row['turn_id'], order=row['turn_index'] or 0,
+                    prompt_order=row['message_index'], input_stamp=row['original_time'],
+                    time_basis='interval' if row['origin'].startswith('connector_interval') else
+                    'source' if row['original_time'] else 'undated')
         add(item, row['content_text'])
 
     # The three older, single-user importers have no contribution occurrence
     # table. Use their reviewed personal boundary, including unanswered messages.
     for row in c.execute("""
             SELECT m.message_id,m.platform,m.thread_id,m.content_text,m.created_at_source,
-                   m.content_type,t.turn_id,t.user_text,t.turn_index,t.thread_id AS t_thread
+                   m.content_type,m.message_index,t.turn_id,t.user_text,t.turn_index,t.thread_id AS t_thread
             FROM ai_chat_messages m LEFT JOIN ai_chat_turns t ON m.message_id=t.user_message_id
             WHERE m.role='user' AND m.platform IN ('grok','notebooklm','windsurf')
             ORDER BY m.message_id"""):
@@ -157,7 +177,8 @@ def collect(c):
                     row['thread_id'], when, 'owner_export', row['turn_id'] if pair else None,
                     row['message_id'], bool(pair), checksum(body), None,
                     complete=bool(pair and pair['complete']), owner_turn=row['turn_id'],
-                    order=row['turn_index'] or 0)
+                    order=row['turn_index'] or 0, prompt_order=row['message_index'],
+                    input_stamp=when, time_basis='source' if when else 'undated')
         add(item, body)
     if (set(by_turn) != set(accepted) or
             len(items) != len(accepted) + stats['totals']['withoutReply']):
@@ -185,16 +206,17 @@ def load_answers(c, items):
         for start in range(0, len(members), 512):
             chunk = members[start:start+512]
             # Restrict channels BEFORE reading text.
-            sql = """SELECT message_id,content_text FROM ai_chat_messages
+            sql = """SELECT message_id,content_text,model_slug FROM ai_chat_messages
                      WHERE thread_id=? AND platform=? AND role='assistant'
                        AND content_type IN (""" + ','.join('?' for _ in VISIBLE_REPLIES) + """
                        ) AND message_id IN (""" + ','.join('?' for _ in chunk) + ')'
-            replies.update((i, v) for i, v in c.execute(sql, (thread, platform, *VISIBLE_REPLIES, *chunk))
+            replies.update((i, (v, model)) for i, v, model in c.execute(sql, (thread, platform, *VISIBLE_REPLIES, *chunk))
                            if v and v.strip())
-        answer = '\n'.join(replies[i] for i in members if i in replies)
+        ids = [m for m in members if m in replies]
+        answer = '\n'.join(replies[i][0] for i in ids)
         if platform in cm.LEGACY and answer:
             item.reply_digest = checksum(answer)
-        item.answer(answer)
+        item.answer(answer, ids, [replies[i][1] for i in ids], owner=True)
 
 
 def _apply(item, pair):
