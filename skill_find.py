@@ -15,6 +15,7 @@ import skill_decisions as rules
 import skill_ids as ids
 import skill_inventory as inv
 import skill_rubric as vocab
+import skill_paths as paths
 
 MAGIC=b'HTURN2.0'
 HEADER=struct.Struct('>8s32sII')
@@ -201,11 +202,17 @@ def summary(row):
 
 def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side='any',near=None,
            project=None,agent=None,model=None,harness=None,since=None,until=None,source=None,
-           status=None,order='recent',thread=None,run=None, **facets):
+           status=None,order='recent',thread=None,run=None,then=None,same_subject=False, **facets):
     if not 1<=limit<=100 or offset<0:
         raise ValueError('bad_window')
     if project and project not in index['catalog']:
         raise ValueError('unknown_project')
+    if same_subject and not then:
+        raise ValueError('missing_next_activity')
+    if then and then not in set(vocab.TRACK)-{'coordinate','unresolved'}:
+        raise ValueError('unknown_next_activity')
+    following=paths.downstream(index['rows']) if then else None
+    continuations={}
     selected=(get(index,near) if near else None)
     conversation=get(index,thread)['conversation'] if thread else None
     ranking=terms.rank(query,side=side,match=match) if query else None
@@ -240,6 +247,14 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
         tags=select_tags(r,**facets)
         if not tags:
             continue
+        if then:
+            subjects=({rules.parsed(t)[3] for t in rules.practice(tags)}-{'none','other'}
+                      if same_subject else None)
+            found=next(paths.subsequent(following.get(r['occurrence'],()),then,topics=subjects),None)
+            if not found:
+                continue
+            step,other,tag=found
+            continuations[i]=dict(steps=step,id=other['id'],tag=tag,at=other['at'])
         if selected:
             score,why=relation(selected,r)
             if not score:
@@ -260,6 +275,8 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
     for score,why,tags,i in result[offset:offset+limit]:
         hit=summary(index['rows'][i])
         hit['matches']=tags
+        if then:
+            hit['following']=continuations[i]
         if selected:
             hit['relatedBy']=why
         if ranking is not None:

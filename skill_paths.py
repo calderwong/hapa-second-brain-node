@@ -39,6 +39,23 @@ def downstream(rows):
     by_ref={r['occurrence']:r for r in rows}
     if len(rows)!=len(by_ref):
         raise ValueError('duplicate_input_path')
+    # Reject a corrupt cycle even if it is longer than the UI preview window.
+    checked=set()
+    for row in rows:
+        item=row
+        visiting=set()
+        while item and item['occurrence'] not in checked:
+            where=item['occurrence']
+            if where in visiting:
+                raise ValueError('invalid_input_path')
+            visiting.add(where)
+            link=item.get('previous')
+            if link is None:
+                break
+            if not isinstance(link,(tuple,list)) or len(link)!=2 or not isinstance(link[0],str):
+                raise ValueError('invalid_input_path')
+            item=by_ref.get(link[0])
+        checked.update(visiting)
     out=defaultdict(list)
     for row in rows:
         item=row

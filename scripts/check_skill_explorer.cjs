@@ -43,7 +43,7 @@ async function run(){
   await p.keyboard.press('Enter');
   assert.equal(await rows.first().getAttribute('aria-pressed'),'true');
   const lookup=await p.locator('#selected-id').textContent();
-  assert.ok(await p.locator('#inspect details code').first().textContent().then(s=>s.includes(' read '+lookup+' --replies')));
+  assert.ok(await p.locator('#inspect details.divider code').first().textContent().then(s=>s.includes(' read '+lookup+' --replies')));
   await p.getByRole('button',{name:'Follow conversation'}).click();
   if(mode==='fixture')assert.equal(await amount(),2);
   await p.locator('#threadClose').click();
@@ -69,10 +69,25 @@ async function run(){
     await p.getByRole('button',{name:'Clear loaded text'}).click();
     assert.equal(await p.locator('#unsealed').count(),0);
   }
+  await p.locator('#clear').click();
+  await p.locator('#activity').selectOption('research');
   await p.locator('#more summary').click();await within();
+  await p.locator('#then').selectOption(mode==='fixture'?'review':'build');
+  await p.locator('#narrow').selectOption('same');
+  assert.ok(await amount()>0);
+  const start=await p.locator('#selected-id').textContent();
+  await p.getByRole('checkbox',{name:'Include follow-up'}).check();
+  const command=await p.locator('#inspect details.divider code').first().textContent();
+  const to=command.split(' read '+start+' ')[1].split(' ')[0];
+  assert.ok(to&&!to.startsWith('--')&&to!==start);
+  await p.getByRole('button',{name:/Open follow-up/}).click();
+  assert.equal(await p.locator('#selected-id').textContent(),to);
+  await p.locator('#threadClose').click();
+  assert.equal(await p.locator('#narrow').inputValue(),'same');
+  await within();
   assert.equal(errors.length,0);
   assert.equal(network,0);
-  console.log(JSON.stringify({mode,all,research,keyboardAndPhoneLayout:true,thread:true,id:true,network,errors}));
+  console.log(JSON.stringify({mode,all,research,keyboardAndPhoneLayout:true,thread:true,followUp:true,id:true,network,errors}));
 }
 const kill=setTimeout(()=>{if(browser)browser.close().catch(()=>{})},52000);
 run().catch(e=>{console.error(e.name+' at '+e.stack.split('\n').find(l=>l.includes('check_skill_explorer.cjs')));process.exitCode=1})

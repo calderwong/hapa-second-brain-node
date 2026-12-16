@@ -10,6 +10,7 @@ import re
 import skill_decisions as dec
 import skill_inventory as inv
 import skill_ids as ids
+import skill_paths as paths
 import skill_rubric as vocab
 
 SCHEMA='hapa.skill-activity/2'
@@ -75,7 +76,7 @@ def aggregate(pairs,*,codes=False):
     return shape([r for r,i in pairs],[i for r,i in pairs],codes=codes)
 
 
-def activity(family,pairs):
+def activity(family,pairs,*,following=None):
     result=aggregate(pairs)
     topics=Counter()
     months=Counter()
@@ -92,6 +93,12 @@ def activity(family,pairs):
             months[day(r['at'])[:7]]+=1
         codes[code].append((r,i))
         complements.update(dec.parsed(t)[0] for j,t in enumerate(r['tags']) if i!=j)
+    if following is not None:
+        # Keep the index and handles private. This endpoint measures future
+        # *inputs*, counted once per start and destination across branches.
+        result['followedBy']={selector:paths.summarize(
+            [(r,i) for r,i in pairs if selector=='all' or r['tags'][i][2]==selector],following)
+            for selector in ('all',*ROLES)}
     return dict(result,
                 kinds={k:aggregate(codes[k]) for k,v in CODES.items() if v[0]==family},
                 areas={k:aggregate(areas[k]) for k in [*AREAS,'general']},
@@ -202,13 +209,19 @@ def export(index):
         source['textPairs']!=sum(bool(r['paired']) for r in text) or
         sum(n*counts[n] for n in range(4))!=sum(map(len,families.values()))):
         raise ValueError('aggregate_mismatch')
+    following=None
+    if 'roles' in report.get('methods',{}):
+        if report['measured']['roleRead']!=len(text):
+            raise ValueError('role_evidence_gap')
+        source.update({k:checked_value(report['measured'][k]) for k in ('linkedPrevious','roleRead')})
+        following=paths.downstream(rows)
     data=dict(schema=SCHEMA,edition=index['edition'],through=day(index['through']),
               snapshot=day(index['scopeAt']),measurements=source,linked=units,lanes=lanes,
               allText=metrics(text),active=metrics(practice),context=metrics(context),**time_buckets(text),
               contextTypes={k:total[k] for k in vocab.CODES if k not in CODES},
               tagsPerInput=[counts[k] for k in range(4)],responses={k:states[k] for k in REPLY},
               years={k:metrics(v) for k,v in years.items()},
-              actions={k:activity(k,families[k]) for k in ACTIVE},
+              actions={k:activity(k,families[k],following=following) for k in ACTIVE},
               labels={k:vocab.TRACK[k] for k in ACTIVE},
               codes={k:list(v) for k,v in vocab.CODES.items()},
               roles=dict(vocab.ROLES),

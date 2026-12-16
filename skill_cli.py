@@ -204,7 +204,12 @@ def dispatch(args):
         keys=('revision','occurrence','timeBasis','agentBasis','harnessCode','modelCode','agentCode',
               'aliases','reading','matches','primary','contextual','attribution','inputKind',
               'alignment','complete','sourceLabels','ownerReview','reportedByAssistant','replyProjects')
+        parent=row.get('previous')
+        earlier=next((r['id'] for r in index['rows'] if parent and r['occurrence']==parent[0]),None)
+        following=[r['id'] for r in index['rows'] if r.get('previous') and r['previous'][0]==row['occurrence']]
         return dict(find.summary(row),**{k:row[k] for k in keys},edition=index['edition'],
+                    previous=earlier,previousBasis=parent[1] if earlier else None,nextInputs=following,
+                    roleCheck=row.get('actorChecks'),roleWindows=row.get('actorWindows'),
                     nativeTurn=(row.get('runWindow') or {}).get('turn'))
     if args.operation=='review':
         with publishing(cfg):
@@ -240,7 +245,7 @@ def register(parent):
     p=parent.add_parser('skill-turns',help='Find personal activity and open its exact original context locally.')
     p.add_argument('--config',required=True,type=Path,help='Owner-only edition manifest outside Git')
     sub=p.add_subparsers(dest='operation',required=True)
-    sub.add_parser('build',help='Compile only after both reads are complete')
+    sub.add_parser('build',help='Compile after the human, contextual and role reads are complete')
     sub.add_parser('info',help='Summarize dates, sources and denominators')
     sub.add_parser('verify-links',help='Read back all original inputs and visible reply boundaries')
     sub.add_parser('legend',help='List the recorded codebook and approved projects')
@@ -266,6 +271,10 @@ def register(parent):
         search.add_argument('--'+name)
     search.add_argument('--run',help='Exact native Codex run ID. One run can have multiple human inputs.')
     search.add_argument('--family',choices=rules.TRACK)
+    search.add_argument('--then',choices=[f for f in rules.TRACK if f not in ('coordinate','unresolved')],
+                        help='Find a follow-up within the next five inputs on this recorded path.')
+    search.add_argument('--same-subject',action='store_true',
+                        help='Require that the follow-up matches a selected, identified subject.')
     search.add_argument('--code',choices=rules.CODES)
     search.add_argument('--role',choices=rules.ROLES.values())
     search.add_argument('--topic',choices=sorted({'none',*rules.SUBJECTS}))

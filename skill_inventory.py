@@ -14,6 +14,9 @@ import contribution_sources as cs
 import contribution_metrics as cm
 import skill_actions as sa
 import skill_decisions as rules
+import skill_evidence as evidence_rules
+import skill_paths as paths
+import skill_purpose as purpose
 import skill_ids as ids
 import skill_readings as reading
 import skill_sources as src
@@ -91,9 +94,13 @@ def lineage(notes):
                 interpretation=src.key(sorted(n.pin() for n in notes)))
 
 
-def create_row(item,place,notes,linked,project_match,primary,context,review):
+def create_row(item,place,notes,linked,project_match,primary,context,review,*,actor_records=None,previous=None):
     acts,projects=anchors_for(item,project_match)
-    tags,basis,first,later=rules.resolve(item,primary,context,acts,notes,review)
+    readings=(item,primary,context,acts,notes,review)
+    if actor_records is None:
+        tags,basis,first,later=rules.resolve(*readings)
+    else:
+        tags,basis,first,later=evidence_rules.reconcile(*readings,actor_records)
     reply=item.response or ''
     # Reported activity on the assistant side is a context cue. Never a human tag.
     responses=sorted({a[0] for a in sa.analyze(reply,speaker='assistant')}) if reply else []
@@ -103,6 +110,8 @@ def create_row(item,place,notes,linked,project_match,primary,context,review):
              words=cs.count_words(item.request),replyWords=cs.count_words(reply),
              replyCount=len(item.reply_parts),responseHash=cs.digest(reply) if reply else None,
              tags=tags,attribution=basis,primary=first,contextual=later,
+             previous=previous,actorChecks=evidence_rules.actions(actor_records or (),acts),
+             actorWindows=[p['window'] for p in actor_records or ()],
              sourceWindows=[p['window'] for p in primary],
              contextWindow=context['window'] if context else None,
              sourceLabels=sorted({x[0] for x in acts}),
@@ -118,6 +127,8 @@ def evidence(rows,record,ed,methods):
     for row in rows:
         text=row['inputKind']=='text'
         tally['placements']+=1
+        tally['roleRead']+=int(bool(row.get('actorWindows')))
+        tally['linkedPrevious']+=int(bool(row.get('previous')))
         tally['textInputs']+=int(text)
         tally['nontext']+=int(not text)
         tally['inputWords']+=row['words']
@@ -153,14 +164,18 @@ def methods():
     base=Path(__file__).resolve().parent
     files=('skill_sources.py','skill_readings.py','skill_alignment.py','skill_study.py','skill_actions.py',
            'skill_grammar.py','skill_decisions.py','skill_ids.py','skill_mine.py','skill_refresh.py',
+           'skill_purpose.py','skill_intent.py','skill_evidence.py','skill_paths.py',
            'skill_topics.json','skill_runs.py','skill_scaffold.py','skill_judge.py','skill_rubric.py','skill_inventory.py',
            'contribution_metrics.py','contribution_sources.py','contribution_report.py')
     return dict(first=study.first.version(),context=study.context_version(),decisions=rules.SCHEMA,
+                roles=purpose.intent.version(),evidence=evidence_rules.REVISION,
                 implementation={f:reading.file_pin(base/f) for f in files})
 
 
 def compile_index(cfg,ed,previous=None,progress=None):
     human,related=study.aligned(ed,cfg['target'])
+    actor=purpose.aligned(ed,cfg['target'])
+    ancestors=paths.links(ed)
     place=placements(ed.items)
     changed=rules.corrections(cfg.get('corrections'),ed.items)
     with closing(cs.ro(cfg['database'])) as db:
@@ -170,7 +185,8 @@ def compile_index(cfg,ed,previous=None,progress=None):
     rows=[]
     for ref,v in sorted(ed.items.items(),key=lambda item:ids.handle(item[1])):
         row=create_row(v,place[ref],ed.reading.notes.get(ref,()),proof.get(ref),match,
-                       human.get(ref,()),related.get(ref),changed.get(ref))
+                       human.get(ref,()),related.get(ref),changed.get(ref),
+                       actor_records=actor.get(ref,()),previous=ancestors.get(ref))
         rows.append(row)
         if progress and len(rows)%2000==0:
             progress({'indexed':len(rows)})
@@ -219,6 +235,10 @@ def validate(doc):
                 set(row['replyPhases'])-set('CFU') or
                 row['inputKind']!='text' and rules.practice(row['tags'])):
             raise ValueError('wrong_evidence_scope')
+    if 'roles' in doc['report'].get('methods',{}):
+        if any((r['inputKind']=='text')!=bool(r.get('actorWindows')) for r in doc['rows']):
+            raise ValueError('wrong_role_coverage')
+        paths.downstream(doc['rows'])
     if len(known)!=doc['report']['measured']['placements']:
         raise ValueError('row_coverage_mismatch')
 
