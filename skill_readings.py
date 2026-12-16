@@ -251,6 +251,8 @@ class Reading:
     withheld: set = field(default_factory=set)
     scopes: dict = field(default_factory=dict)
     quality: dict = field(default_factory=lambda: defaultdict(dict))
+    locators: dict = field(default_factory=dict)
+    batches: dict = field(default_factory=lambda: defaultdict(set))
 
     def record(self, refs, note):
         for ref in set(refs):
@@ -310,7 +312,7 @@ def words(value):
     return ''
 
 
-def _first(g, units, r):
+def _first(g, units, r, *, selected=False):
     """String-valued annotations are retrieval clues. Focal typed anchors can be stronger."""
     c = r.coverage
     for lane, db, query in (
@@ -321,7 +323,12 @@ def _first(g, units, r):
                  then 'complete' else 'partial' end,length(output_json),output_json
             from corpus_enrichment_results join corpus_enrichment_work using(run_id,ordinal)
             where error_code is null order by result_id""")):
-        for row_id, ptr, status, size, payload in db.execute(query):
+        params=()
+        if selected:
+            query=query.replace(' order by result_id',
+                ' and pointer in (select value from json_each(?)) order by result_id')
+            params=(_stable(sorted(units)),)
+        for row_id, ptr, status, size, payload in db.execute(query,params):
             c[lane+'Saved'] += 1
             r.quality[ptr][lane] = max(r.quality[ptr].get(lane, 0), 2 if status=='complete' else 1)
             if ptr not in units:
@@ -404,9 +411,11 @@ def _chapters(g, units, r, meta):
     r.coverage['chaptersSaved'] = total
 
 
-def _volumes(g, units, r):
+def _volumes(g, units, r, *, selected=None):
     saved = []
     for ordinal, in g.batches.execute("select ordinal from batches where status='saved' order by ordinal"):
+        if selected is not None and ordinal not in selected:
+            continue
         _, result, packet = g.lib.batch(g.batches, g.cfg, ordinal=ordinal)
         saved.append(result['result_ref'])
         blocked = g.lib.held_chapters(packet, g.omit)
@@ -440,6 +449,8 @@ def _volumes(g, units, r):
             r.coverage['volumesLinked'] += 1
             for k, phrases in material.items():
                 r.groups[vid].update(targets[k])
+                for ref in targets[k]:
+                    r.batches[ref].add(ordinal)
                 r.record(targets[k], Note('volume', vid, result['result_ref'],
                                            '\n'.join(phrases), chapter=k,
                                            revision=key(result['result_ref'], k, phrases)))
@@ -456,16 +467,19 @@ def read(g, linked, counts):
     scope_union(g, r)
     _chapters(g, units, r, meta)
     _volumes(g, units, r)
+    index_readings(g,units,r)
     return r.seal(g)
 
 
-def sol_results(g):
+def sol_results(g, selected=None, original=None):
     """Read the two distinct Sol passes. Both have their own immutable receipt scheme."""
     from turn_ledger import sol_corpus
     from turn_ledger.core import digest
     root = g.root / sol_corpus.ROOT_NAME
     run = json.loads((root/'manifest.json').read_bytes())['run_id']
     for path in sorted((root/'results').glob('*/*.json')):
+        if original is not None and path.stem not in original:
+            continue
         if (any(x.is_symlink() for x in [path, path.parent, root/'results']) or
                 path.stat().st_size > 2*1024**2):
             raise ValueError('invalid_first_pass_locator')
@@ -479,7 +493,11 @@ def sol_results(g):
         yield 'sol', record, ptr, 2
     query = """select u.pointer,u.state,u.run_id,u.ordinal,u.packet_sha,r.record_json
           from units u join results r using (run_id,ordinal) order by u.run_id,u.ordinal"""
-    for ptr, state, run, n, packet_sha, raw in g.sol61.execute(query):
+    params=()
+    if selected is not None:
+        query=query.replace(' order by u.run_id', ' where u.pointer in (select value from json_each(?)) order by u.run_id')
+        params=(_stable(sorted(selected)),)
+    for ptr, state, run, n, packet_sha, raw in g.sol61.execute(query,params):
         if len(raw) > 2*1024**2:
             raise ValueError('unbounded_sol_receipt')
         record = json.loads(raw)
@@ -493,8 +511,8 @@ def sol_results(g):
         yield 'sol61', record, ptr, {'partial':1,'full':2}.get(state, 0)
 
 
-def _sol(g, units, r):
-    for lane, d, ptr, quality in sol_results(g):
+def _sol(g, units, r, *, original=None):
+    for lane, d, ptr, quality in sol_results(g, units if original is not None else None, original):
         r.coverage[lane+'Saved'] += 1
         if not quality:
             r.coverage[lane+'Rejected'] += 1
@@ -592,3 +610,77 @@ def scope_union(g, r):
         r.scopes[k] = dict(bins, captured=stamped)
         r.pins[k] = ed
     r.scopes['sprintGain'] = dict(counts)
+
+
+def _focus_pin(g, mid):
+    row=g.db.execute("""select source, source_key, native_id, actor, attribution, body
+                        from corpus_messages where message_id=? and role='user'
+                        and attribution<>'injected_context'""",(mid,)).fetchone()
+    if not row:
+        raise ValueError('interpretation_anchor_unavailable')
+    return key(mid,*row)
+
+
+def index_readings(g,units,r):
+    """Pin routes, without copying a passage or a note into the index."""
+    pins={}
+    for ptr,(ref,mid,ordinal) in units.items():
+        if not r.notes.get(ref):
+            continue
+        if mid not in pins:
+            pins[mid]=_focus_pin(g,mid)
+        r.locators.setdefault(ref,[]).append([ptr,mid,ordinal,pins[mid]])
+
+
+def route(r,ref):
+    return dict(anchors=r.locators.get(ref,[]),batches=sorted(r.batches.get(ref,())),
+                originals=sorted({n.identifier.rsplit(':',1)[-1]
+                                  for n in r.notes.get(ref,()) if n.kind=='sol'}))
+
+
+def reopen(g,records,pins,withheld):
+    """Revalidate only the admitted raw anchors and selected interpretations.
+
+    All hold decisions apply, including those on a different member of a
+    shared chapter. The caller must also compare the complete per-input
+    interpretation digests before returning any result.
+    """
+    if not (1<=len(records)<=24) or len({r['occurrence'] for r in records})!=len(records):
+        raise ValueError('distinct_exact_inputs_required')
+    if pins['controls']!=g.pin or pins['policy']!=g.pin:
+        raise ValueError('reading_policy_changed')
+    r=Reading()
+    r.withheld.update(withheld)
+    units={}
+    batches=set()
+    originals=set()
+    for row in records:
+        ref=row['occurrence']
+        loc=row['noteRoute']
+        if not loc['anchors'] and row['reading']['sources']:
+            raise ValueError('missing_interpretation_anchor')
+        batches.update(loc['batches'])
+        originals.update(loc['originals'])
+        for ptr,mid,ordinal,stamp in loc['anchors']:
+            label=POINTER.fullmatch(ptr)
+            if (ptr in units or not label or label[2]!='T' or len(units)>=1024
+                    or _focus_pin(g,mid)!=stamp):
+                raise ValueError('interpretation_anchor_changed')
+            link=g.db.execute("""select m.message_id,m.source_ordinal,u.message_count
+                  from reading_units u join reading_members m on m.edition=u.edition
+                    and m.unit_ordinal=u.ordinal and m.position=1
+                  where u.edition=? and u.kind='T' and u.kind_ordinal=?""",
+                  (label[1],int(label[3]))).fetchall()
+            if len(link)!=1 or tuple(link[0][:2])!=(mid,ordinal) or link[0][2]<1:
+                raise ValueError('interpretation_membership_changed')
+            units[ptr]=(ref,mid,ordinal)
+    if not units:
+        return r
+    meta=g.semantic.metadata(g.db,g.semantic.spec(g.db,'latest'))
+    if meta['edition']!=pins['semantic']:
+        raise ValueError('interpretation_chapter_revision_changed')
+    _first(g,units,r,selected=True)
+    _sol(g,units,r,original=originals)
+    _chapters(g,units,r,meta)
+    _volumes(g,units,r,selected=batches)
+    return r

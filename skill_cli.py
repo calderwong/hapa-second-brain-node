@@ -163,8 +163,8 @@ def resolve_many(cfg,index,labels,*,replies=False,notes=False):
     if len({r['occurrence'] for r in rows})!=len(rows):
         raise ValueError('duplicate_handle_or_alias')
     # One snapshot for any number of interpretations. Never expand a topic to its neighbors.
-    source=sc.load(cfg,aligned=True) if notes else None
     bodies=recall.selected_text(cfg,index,rows,replies=replies)
+    source=recall.selected_notes(cfg,index,rows) if notes else None
     packets=[]
     total=0
     for r in rows:

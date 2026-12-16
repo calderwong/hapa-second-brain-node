@@ -313,6 +313,28 @@ def selected_text(cfg,index,rows,*,replies=False):
     return material
 
 
+def selected_notes(cfg,index,rows):
+    pins=index['report']['sources']
+    inv.approved(cfg,pins)
+    if 'readingHolds' not in index:
+        ed=sc.load(cfg,aligned=True)
+        if ed.pins!=pins:
+            raise ValueError('interpretation_source_changed')
+        library=ed.reading
+    else:
+        with sr.gateway(cfg['registry']) as g:
+            library=sr.reopen(g,rows,pins,index['readingHolds'])
+    selected={}
+    for row in rows:
+        ref=row['occurrence']
+        material=library.notes.get(ref,())
+        if inv.lineage(material)!=row['reading']:
+            raise ValueError('interpretation_source_changed')
+        selected[ref]=material
+    inv.approved(cfg,pins)
+    return selected
+
+
 def resolve(cfg,index,row,*,replies=False,notes=False,source=None):
     selected=selected_text(cfg,index,[row],replies=replies)
     return packet(cfg,index,row,selected[row['occurrence']],replies=replies,notes=notes,source=source)
@@ -342,9 +364,9 @@ def packet(cfg,index,row,materials,*,replies=False,notes=False,source=None):
     if notes:
         # Always re-evaluate source and derivative holds before returning
         # interpretations. A stored ID is never authority to release a note.
-        ed=source or sc.load(cfg,aligned=True)
-        material=ed.reading.notes.get(row['occurrence'],())
-        if (ed.pins!=pins or inv.lineage(material)!=row['reading']):
+        library=source if source is not None else selected_notes(cfg,index,[row])
+        material=library[row['occurrence']]
+        if inv.lineage(material)!=row['reading']:
             raise ValueError('interpretation_source_changed')
         evidence['interpretations']=inv.note_packet(material)
     inv.approved(cfg,pins)

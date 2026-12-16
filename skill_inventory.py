@@ -207,6 +207,7 @@ def compile_index(cfg,ed,previous=None,progress=None):
         row=create_row(v,place[ref],ed.reading.notes.get(ref,()),proof.get(ref),match,
                        human.get(ref,()),related.get(ref),changed.get(ref),
                        actor_records=actor.get(ref,()),previous=ancestors.get(ref))
+        row['noteRoute']=reading.route(ed.reading,ref)
         rows.append(row)
         if progress and len(rows)%2000==0:
             progress({'indexed':len(rows)})
@@ -215,8 +216,9 @@ def compile_index(cfg,ed,previous=None,progress=None):
         row['aliases']=aliases.get(row['occurrence'],[])
     report=evidence(rows,ed.pins,ed,methods())
     stamp=max(r['at'] for r in rows if r['at'])
-    edition=src.key(SCHEMA,ed.pins,report['methods'],[sha(compact(r)) for r in rows])
-    doc=dict(schema=SCHEMA,edition=edition,rows=rows,report=report,
+    holds=sorted(ed.reading.withheld)
+    edition=src.key(SCHEMA,ed.pins,report['methods'],holds,[sha(compact(r)) for r in rows])
+    doc=dict(schema=SCHEMA,edition=edition,rows=rows,report=report,readingHolds=holds,
              through=stamp,scopeAt=ed.scope['at'],legend=ids.legend(rows),
              catalog=[r['key'] for r in ed.projects])
     validate(doc)

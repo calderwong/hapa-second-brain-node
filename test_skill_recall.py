@@ -34,6 +34,46 @@ class SparseRetrieval(unittest.TestCase):
         guard(recall,'restore',side_effect=lambda row,p,t,a,r:self.answers[row['occurrence']])
         self.ids=[row['id'] for row in self.rows]
 
+    def test_only_requested_notes_and_no_replay_of_archive(self):
+        sr=recall.sr
+        library=sr.Reading()
+        self.index['readingHolds']=['held']
+        for row in self.rows:
+            ref=row['occurrence']
+            notes=[sr.Note('sol','sol/'+ref,'unit','Analysis '+ref)]
+            library.notes[ref]=notes
+            row['reading']=recall.inv.lineage(notes)
+        with patch.object(sr,'reopen',return_value=library) as opened, patch.object(recall.sc,'load') as rebuild:
+            result=cli.resolve_many(self.cfg,self.index,[self.ids[0],self.ids[2]],notes=True)
+            self.assertEqual([r['interpretations'][0]['text'] for r in result['turns']],
+                             ['Analysis '+self.rows[i]['occurrence'] for i in (0,2)])
+            self.assertEqual(opened.call_args.args[1],self.rows[::2])
+            self.assertEqual(opened.call_args.args[-1],['held'])
+            rebuild.assert_not_called()
+            library.notes[self.rows[2]['occurrence']][0].text='Revised interpretation'
+            with self.assertRaisesRegex(ValueError,'interpretation_source_changed'):
+                cli.resolve_many(self.cfg,self.index,self.ids,notes=True)
+
+    def test_changed_scope_or_ledger_focus_blocks_reopening(self):
+        sr=recall.sr
+        db=sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute('create table corpus_messages(message_id,source,source_key,native_id,actor,attribution,body,role)')
+        db.execute("insert into corpus_messages values('m','test','source','id','author','self','original','user')")
+        gate=SimpleNamespace(pin='test',db=db)
+        pins=dict(controls='test',policy='test')
+        row=self.rows[0]
+        pointer='HTLN1/reading:'+'c'*32+'/T0000001'
+        row['noteRoute']=dict(anchors=[[pointer,'m',1,sr._focus_pin(gate,'m')]],batches=[],originals=[])
+        with self.assertRaisesRegex(ValueError,'policy_changed'):
+            sr.reopen(gate,[row],dict(pins,controls='another'),[])
+        db.execute("update corpus_messages set body='different'")
+        with self.assertRaisesRegex(ValueError,'anchor_changed'):
+            sr.reopen(gate,[row],pins,[])
+        db.execute("update corpus_messages set body='original',role='assistant'")
+        with self.assertRaisesRegex(ValueError,'anchor_unavailable'):
+            sr.reopen(gate,[row],pins,[])
+
     def test_only_requested_rows_and_original_order(self):
         chosen=[self.ids[2],self.ids[0]]
         data=cli.resolve_many(self.cfg,self.index,chosen,replies=True)
