@@ -64,7 +64,11 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
         return
     digest = src.checksum(raw)
     reply = '\n'.join(brain.scrub_sensitive_text(m.body) for m in pair.replies)
-    has_words = bool(brain.word_count(reply))
+    # Visible symbols, reactions and mathematical notation can answer a
+    # question even if the independent word counter returns zero.
+    has_visible = bool(reply.strip())
+    if has_visible and not brain.word_count(reply):
+        counts[platform+'.symbolResponseObservations']+=1
     if old and old.digest != digest:
         # A short connector excerpt cannot supersede the verified full input.
         counts[platform+'.differentInput'] += 1
@@ -90,13 +94,13 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
             from skill_runs import lines
             prefix=[brain.scrub_sensitive_text(m.body) for m in pair.replies[:len(old.reply_parts)]]
             extended=lines(old)==prefix
-        if not extended and not (priority and has_words and old.origin.startswith('connector_interval')
+        if not extended and not (priority and has_visible and old.origin.startswith('connector_interval')
                 and origin == 'connector_interval' and old.response and
                 cs.normalized(reply).startswith(cs.normalized(old.response))):
             counts[platform+'.differentReply'] += 1
             return
         counts[platform+'.extendedReply'] += 1
-    if old and not old.paired and (not has_words or pending):
+    if old and not old.paired and (not has_visible or pending):
         if old.source == 'unresolved':
             old.accept(raw, 'reconciled')
         return
@@ -106,7 +110,7 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
         counts[platform+'.new'] += 1
     elif not old.paired:
         counts[platform+'.late'] += 1
-    paired = has_words and not pending
+    paired = has_visible and not pending
     # Keep the canonical link to the existing record. No invented turn IDs.
     v = src.Item(ref, platform, old.thread if old else root or tid,
                  old.when if old else input_time or pair.user.stamp,
@@ -120,6 +124,15 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
     v.input_stamp = old.input_stamp if old else v.when
     v.time_basis = ('interval' if origin.startswith('connector_interval') else
                     'source' if v.input_stamp else 'undated')
+    if old and old.origin=='openai_export' and origin.startswith('connector_interval'):
+        # A better answer cannot demote a native input time or erase its
+        # branch ancestry. Keep the earlier source version alongside the join.
+        v.clock,v.clock_basis=old.clock,old.clock_basis
+        v.time_basis=old.time_basis
+        v.raw_key=old.raw_key
+        v.source_order=old.source_order
+        v.branch_parent=old.branch_parent
+        v.native_source=old.native_source
     if paired:
         v.answer(reply, refs, models)
         counts[platform+'.pairedDelta'] += int(not old or not old.paired)
@@ -235,12 +248,37 @@ def verified_people(config,pending):
     return people
 
 
+def same_input(items,tid,pair,origin,counts):
+    """Link a new connector answer only to the same native user occurrence.
+
+    A native export stores the image separately. Both the ID and the
+    remaining words must agree before carrying that answer across.
+    """
+    if not origin.startswith('connector_interval') or not pair.replies:
+        return pair
+    old=items.get(src.key('chatgpt',tid,pair.user.key))
+    if not old or old.paired or old.origin!='openai_export' or not old.request:
+        return pair
+    raw=pair.user.body
+    bare=src.connector_text(raw)
+    if raw==bare or src.checksum(brain.scrub_sensitive_text(bare))!=old.digest:
+        return pair
+    from copy import copy
+    joined=copy(pair)
+    joined.user=copy(pair.user)
+    joined.user.body=bare
+    counts['chatgpt.attachmentJoin']+=1
+    return joined
+
+
 def sources(items, library, inbox, counts, *, collector=None, extra=()):
     config = json.loads(library.read_bytes())
     reader = type('Reader', (), {'counts': defaultdict(Counter), 'precise_clocks': bool(collector)})()
     for adapter in (cr.select_chat, cr.hermes, cr.pi, cr.bionic):
         pending = []
         for platform, tid, _, rev, origin, pair in adapter(reader, config):
+            if platform=='chatgpt' and collector:
+                pair=same_input(items,tid,pair,origin,counts)
             if platform in ('hermes', 'bionic') and pair.disposition in cm.VISIBLE:
                 pending.append((platform, tid, rev, origin, pair))
             else:
@@ -263,6 +301,8 @@ def sources(items, library, inbox, counts, *, collector=None, extra=()):
         override = dict(config, chatgpt_connector=str(folder))
         for platform, tid, _, rev, origin, pair in cr.select_chat(reader, override, connector_only=True):
             if origin.startswith('connector_interval'):
+                if collector:
+                    pair=same_input(items,tid,pair,origin,counts)
                 _refresh_item(items, platform, tid, pair.user.key, pair, rev, origin, counts, priority=True)
                 if collector:
                     collector.accept(items, platform, tid, pair.user.key, pair, rev, origin, counts)

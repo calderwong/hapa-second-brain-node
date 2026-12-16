@@ -6,6 +6,7 @@ Source readers keep custody. All text returned by this module stays in memory.
 import collections
 from dataclasses import dataclass
 import json
+import re
 from pathlib import Path
 import time
 
@@ -20,6 +21,20 @@ VISIBLE_REPLIES = frozenset((
     'planner_response', 'grok_cli_assistant_message', 'grok_assistant_message',
     'hermes_assistant_message', 'html_export_message',
 ))
+
+
+# The connector renders attachment metadata as English. This is a source
+# marker with a count, never evidence that a person wrote those words.
+CONNECTOR_MARKER=re.compile(
+    r'(?:^|\s)\[User attached ([1-9][0-9]*) (image|file)(s?); \2 contents were not included\]\s*\Z')
+
+
+def connector_text(text):
+    while True:
+        m=CONNECTOR_MARKER.search(text)
+        if not m or (m[1]=='1')!= (not m[3]):
+            return text
+        text=text[:m.start()].rstrip()
 
 
 def checksum(value):

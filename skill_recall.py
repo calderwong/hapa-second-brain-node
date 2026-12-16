@@ -63,6 +63,8 @@ def checked_input(row, raw):
     if raw is None or src.checksum(raw)!=row['inputDigest']:
         return None
     text=cs.authored_text(raw)
+    if row.get('harness')=='chatgpt' and row.get('origin','').startswith('connector_interval'):
+        text=src.connector_text(text)
     return text if cs.digest(text)==row['bodyKey'] else None
 
 
@@ -197,6 +199,9 @@ def native_pairs(cfg,row,source_pins):
 
 def restore(row,pair,text,answer,replies):
     raw=brain.scrub_sensitive_text(pair.user.body)
+    if (row['harness']=='chatgpt' and row['origin'].startswith('connector_interval')
+            and src.checksum(raw)!=row['inputDigest']):
+        raw=src.connector_text(raw)
     observed=checked_input(row,raw)
     if observed is None and src.checksum(raw)!=row['inputDigest']:
         return text,answer

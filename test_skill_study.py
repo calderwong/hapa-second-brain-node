@@ -38,7 +38,8 @@ class Passes(unittest.TestCase):
             place.mkdir(mode=0o700)
             tasks=list(m.tasks(items(a,b,c)))
             predicted={i:[('V1','q','quality')] for i in range(1,4)}
-            m.sealed(place,m.receipt(tasks,predicted,{},'test','window'))
+            m.sealed(place,m.receipt(tasks[:1],predicted,{},'test','independent'))
+            m.sealed(place,m.receipt(tasks[1:],predicted,{},'test','window'))
             b.clock='2026-01-05T12:30:00.120000Z'
             self.assertEqual(len(st.first_plan(edition(a,b,c),target)[0]),3)
             b.request='Check a different subject.'
@@ -50,6 +51,29 @@ class Passes(unittest.TestCase):
             path.write_text(path.read_text().replace('V1q','V2q'))
             with self.assertRaisesRegex(ValueError,'receipt'):
                 st.first_plan(edition(a,b,c),target)
+
+    def test_mixed_prompt_is_reopened_without_crossing_branches(self):
+        a,b,c=fake(1,text='A'),fake(2,text='B'),fake(3,text='C')
+        for v in (a,b,c):
+            v.origin='openai_export'
+            v.native_thread='thread'
+        b.branch_parent=c.branch_parent=a.ref
+        with TemporaryDirectory() as d:
+            target=Path(d)
+            place=st.datasets(target)['human']
+            place.mkdir(mode=0o700)
+            tasks=list(m.tasks(items(a,b,c)))
+            preds={i:[('V1','q','quality')] for i in range(1,4)}
+            m.sealed(place,m.receipt(tasks,preds,{},'test','window'))
+            done,gaps=st.first_plan(edition(a,b,c),target)
+            self.assertEqual(len(done),0)
+            self.assertEqual([t[5] for t in gaps],[[],['A'],['A']])
+            amended=st.datasets(target)['amended']
+            amended.mkdir(mode=0o700)
+            for n,group in enumerate(st.first_batches(gaps)):
+                self.assertEqual(len(group),1)
+                m.sealed(amended,m.receipt(group,preds,{},'test','single'+str(n)))
+            self.assertEqual(len(st.first_plan(edition(a,b,c),target)[0]),3)
 
     def test_ambiguous_neighbor_and_alternative_branch(self):
         a,b,c=fake(8),fake(9),fake(10)

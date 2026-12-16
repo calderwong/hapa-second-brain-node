@@ -174,6 +174,15 @@ class Collector:
                 actor[p]=label
         self._placement(db,items)
         for v in items.values():
+            if v.platform=='chatgpt' and v.origin.startswith('connector_interval') and v.request:
+                clean=src.connector_text(v.request)
+                if clean!=v.request:
+                    v.request=clean
+                    counts['chatgpt.strippedAttachments']+=1
+                    if not clean:
+                        v.input_kind='media'
+                        v.context_class='attachment-marker'
+                        counts['chatgpt.attachmentOnly']+=1
             v.body_hash=cs.digest(v.request)
             v.actor_label=actor.get(v.platform) if v.paired else None
             # A native-only supplement has no claim on the older owner pair.

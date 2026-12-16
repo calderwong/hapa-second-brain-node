@@ -142,3 +142,43 @@ class NativeRunTests(TestCase):
         fresh._refresh_item(items,'codex','example','2',p[0],'new','codex_archive',counts)
         self.assertEqual(counts['codex.differentReply'],1)
         self.assertEqual(items[before.ref].response,'one')
+
+    def test_symbol_reply_has_no_word_requirement(self):
+        import skill_refresh as fresh
+        w,p=setup([task('A'),message('scope','user'),message('✓')])
+        items={}
+        counts=Counter()
+        fresh._refresh_item(items,'codex','example','2',p[0],'new','codex_archive',counts)
+        v=next(iter(items.values()))
+        self.assertTrue(v.paired)
+        self.assertEqual(v.response,'✓')
+        self.assertEqual(native.count_words(v.response),0)
+
+    def test_harness_attachment_is_not_written_activity(self):
+        from skill_refresh import same_input
+        label='[User attached 2 images; image contents were not included]'
+        one='[User attached 1 file; file contents were not included]'
+        self.assertEqual(source.connector_text(label),'')
+        self.assertEqual(source.connector_text('Text\n'+one+' '+label),'Text')
+        for unclear in ('Quoted '+one+' here','[file]',label.replace('images','image')):
+            self.assertEqual(source.connector_text(unclear),unclear)
+        w,p=setup([task('A'),message('Text\n'+label,'user'),message('one')])
+        v=material(p[0])
+        v.origin='openai_export'
+        v.request='Text'
+        v.digest=source.checksum(v.request)
+        v.paired=False
+        items={source.key('chatgpt','thread',p[0].user.key):v}
+        counts=Counter()
+        clean=same_input(items,'thread',p[0],'connector_interval',counts)
+        self.assertEqual(clean.user.body,'Text')
+        self.assertNotEqual(p[0].user.body,'Text')
+        self.assertIs(same_input(items,'another',p[0],'connector_interval',counts),p[0])
+        v.digest=source.checksum('different')
+        self.assertIs(same_input(items,'thread',p[0],'connector_interval',counts),p[0])
+        body='Text\n'+one
+        packet=dict(inputDigest=source.checksum(body),harness='chatgpt',origin='connector_interval',
+                    bodyKey=native.digest('Text'))
+        self.assertEqual(recall.checked_input(packet,body),'Text')
+        packet['origin']='openai_export'
+        self.assertIsNone(recall.checked_input(packet,body))

@@ -161,6 +161,10 @@ def export(index):
     for row in text:
         tags=dec.practice(row['tags'])
         phase=row['ownerReplyState']
+        # The private result keeps the distinction. Later runs are not
+        # matched text for this input and have no public turn-level label.
+        if phase=='later-run-only':
+            phase='no-visible-text'
         if phase not in REPLY:
             raise ValueError('unknown_response_status')
         states[phase]+=1

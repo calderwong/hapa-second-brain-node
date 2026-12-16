@@ -100,7 +100,11 @@ def source_order(edition):
                 same_clock=bool(ids.instant(previous))==bool(ids.instant(v))
                 ordered=(not ids.instant(previous) or
                          (ids.instant(v) and ids.instant(previous)<=ids.instant(v)))
-                if ordered and same_clock:
+                # Codex line membership is ordered even when a source clock
+                # repeats or a fractional stamp is recovered on a single input.
+                native=(v.platform=='codex' and (previous.input_id or '').isdigit()
+                        and (v.input_id or '').isdigit() and int(previous.input_id)<int(v.input_id))
+                if native or ordered and same_clock:
                     parents[v.ref]=(previous,'same-source-preceding')
             previous=v
     return parents
@@ -183,16 +187,64 @@ def human_receipts(target):
     return rows
 
 
+def primary_cases(edition,receipts):
+    """Use branch ancestry for earlier human text, even in an amended batch.
+
+    Historic batch prompts may contain a whole dialogue. A window that mixed
+    alternative branches or source sessions is not reusable even if one row's
+    text did not change. Amended batches keep those rows isolated.
+    """
+    parents=source_order(edition)
+    sources=human_sources(edition)
+    def previous(v):
+        chain=[]
+        seen={v.ref}
+        while v.ref in parents and len(chain)<2:
+            v=parents[v.ref][0]
+            if v.ref in seen:
+                raise ValueError('cyclic_input_history')
+            seen.add(v.ref)
+            if v.ref in sources:
+                chain.append(v)
+        return chain
+    groups=defaultdict(list)
+    for record in receipts:
+        if record.get('lane')!='human' or record['ref'] not in edition.items:
+            continue
+        v=edition.items[record['ref']]
+        groups[record['window'],v.conversation].append((v,record))
+    separate=set()
+    for rows in groups.values():
+        earlier=None
+        for v,r in rows:
+            if v.ref not in sources or sha(v.request[r['from']:r['to']])!=r['body']:
+                separate.update(row.ref for row,_ in rows)
+                break
+            if earlier and earlier.ref!=v.ref:
+                before=previous(v)
+                if not before or before[0].ref!=earlier.ref:
+                    separate.update(row.ref for row,_ in rows)
+                    break
+            earlier=v
+    for thread,v,start,end,body,context,original in first.tasks(sources):
+        if not start:
+            context=[x.request[-450:] for x in reversed(previous(v))]
+        parts=[v.ref,v.digest,thread,start,end,body,context]
+        if v.ref in separate:
+            parts.append('branch-isolated/1')
+        yield thread,v,start,end,body,context,sha(compact(parts))
+
+
 def first_plan(edition,target):
     # One conversation may gain turns. Revisit only segments with different
     # human text, different ordered prompt context or no prior judgment.
     done=defaultdict(list)
     gaps=[]
-    sources=human_sources(edition)
     index=defaultdict(list)
-    for r in human_receipts(target).values():
+    records=list(human_receipts(target).values())
+    for r in records:
         index[r['ref'],r['context']].append(r)
-    for task in first.tasks(sources):
+    for task in primary_cases(edition,records):
         thread,v,start,stop,body,ctx,bound=task
         prior=sorted(index.get((v.ref,bound),()),key=lambda r:r['from'])
         cursor=start
@@ -209,17 +261,28 @@ def first_plan(edition,target):
 
 
 def first_batches(gaps):
-    batch=[]
-    size=0
-    for task in sorted(gaps, key=lambda x:x[6]):
-        # Avoid silently joining two disjoint spans of one conversation.
-        if batch and (len(batch)>=first.WINDOW or size+len(task[4])>first.TEXT_LIMIT or
-                      any(t[0]==task[0] for t in batch)):
-            yield batch
-            size,batch=0,[]
-        batch.append(task)
-        size+=len(task[4])+sum(map(len,task[5]))+120
-    if batch:
+    # Choose one case from each conversation per pass over the queue.
+    # The longest remaining threads go first, so branches never share a
+    # prompt and a few long conversations do not create needless tiny calls.
+    from collections import deque
+    queues=defaultdict(deque)
+    for task in sorted(gaps,key=lambda x:x[6]):
+        queues[task[0]].append(task)
+    while queues:
+        size=0
+        batch=[]
+        for key in sorted(queues,key=lambda k:(-len(queues[k]),k)):
+            q=queues[key]
+            task=q[0]
+            cost=len(task[4])+sum(map(len,task[5]))+120
+            if batch and size+cost>first.TEXT_LIMIT:
+                continue
+            batch.append(q.popleft())
+            size+=cost
+            if not q:
+                del queues[key]
+            if len(batch)>=first.WINDOW:
+                break
         yield batch
 
 
