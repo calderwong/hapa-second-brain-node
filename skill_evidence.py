@@ -3,7 +3,7 @@
 The broad activity inventory, context read and author/requester check use the
 same local model. Agreement is useful for triage. It is not ground truth.
 """
-from collections import Counter,defaultdict
+from collections import defaultdict
 import re
 
 import skill_decisions as rules
@@ -12,7 +12,7 @@ import skill_actions as cue
 import skill_rubric as vocab
 from skill_intent import validate
 
-REVISION='hapa.role-bound-actions/1'
+REVISION='hapa.role-bound-actions/2'
 
 
 def actions(records,spans):
@@ -63,6 +63,107 @@ def alternate_code(actor,p,c):
     return votes[0] if len(votes)==2 and len(set(votes))==1 else actor[:2]
 
 
+# Treat a status question as logistics even when one read says "summarize".
+# Require the whole message to be about status. A substantive extra question
+# ("what failed and why?") prevents that shortcut.
+CHECK_IN=re.compile(
+    r"(?ix)^\s*(?:ok[ ,]+)?(?:can|could|would|will)\s+you\s+(?:please\s+)?"
+    r"(?:give\s+(?:me|us)\s+|share\s+|send\s+(?:me|us)\s+)?(?:a\s+|an\s+)?"
+    r"(?:(?:quick|short|brief|current|latest)\s+)?"
+    r"(?:(?:update|read\s*out|report|check)\s+(?:on|of)\s+)?"
+    r"(?:(?:our|your|the)\s+)?(?:status|progress|eta)(?:\s+(?:so\s+far|update|report))?"
+    r"(?:[ ,]+(?:and\s+)?(?:what(?:'s|\s+is)\s+)?(?:is\s+)?(?:left|remaining)(?:\s+to\s+(?:go|do))?)?[\W_]*$")
+
+FAILURE=re.compile(
+    r"\b(?:(?:(?:has|have|does|did|is|are|was|were)(?:n't| not)|is still|still)"
+    r" (?:work(?:ing)?|match(?:ing)?|chang(?:ed?|ing)|updat(?:ed?|ing)|mov(?:ed?|ing)|"
+    r"shown?|showing|load(?:ing)?|visible|missing|correct|stuck|open(?:ing)?|included)|"
+    r"(?:too|very) (?:slow|fast|small|large|abstract|low|high|confusing|hard)|"
+    r"(?:gets?|is|are|seems?) (?:stuck|broken|clipped|cut off|incorrect|wrong|overlapping|incomplete)|"
+    r"(?:you|the (?:app|output|answer|result)) (?:missed|overlooked|left out|forgot|misunderstood)|"
+    r"(?:you|we) .{0,100}\b(?:cut|dropped|lost|omitted|removed) .{1,90}\b(?:without|but|when|from)|"
+    r"(?:over|under)count(?:ed|s|ing)?|(?:is|are|looks?|feels?) (?:a |an )?(?:much )?"
+    r"(?:older|earlier|outdated|wrong) (?:version|revision|source|build))\b")
+
+DELIVER=re.compile(
+    r"^(?:ok[, ]+)?(?:(?:can|could|would|will) you |i (?:want|need) you to |let's )?(?:please )?"
+    r"(?:push|deploy|publish|commit|release|ship|merge|package)\b")
+DELIVERY_SCOPE=re.compile(r"\b(?:github|gitlab|remote|origin|repo(?:sitory)?|branch|build|release|code|"
+                           r"app|commit|changes|site|pages|demo|production|package)\b")
+AUDIT_QUESTION=re.compile(r"\b(?:audit|assess|critique|review|test|check|inspect|verify|evaluate|validate|"
+                          r"compare|analyze|trace|explain|why|how|find|investigate|learn|look into)\b")
+
+
+def observation(text,raw,readings):
+    """Distinguish a concrete assessment from a request to look for one."""
+    if not readings.intersection({'review','debug','decide','design','generate','build','research'}):
+        return
+    for start,line,_ in cue.clauses(text):
+        clause=line.strip()
+        if ('?' in clause or len(clause.split())<4 or
+            re.match(r"^(?:if|whether|unless|suppose|why|what|when|could|is|are|did|do|can|"
+                     r"check|verify|find|tell|please|would|it might|imagine)\b",clause) or
+            re.search(r"\b(?:if|whether|in case|make sure|unless|ensure|avoid|so that|otherwise)\b",clause)):
+            continue
+        after=text[start+len(line):].lstrip()
+        if after.startswith('?') or re.match(r"^(?:how|where|would|should|which)\b",clause):
+            continue
+        m=FAILURE.search(line)
+        if not m:
+            continue
+        pos=start+m.start()
+        existing=next((a for a in raw['review'] if a[1]=='demonstrated' and a[3]<=pos<a[4]),None)
+        # Numeric comparisons and unqualified sentiment alone are not reviews.
+        if existing and (readings.intersection({'review','debug','decide','design'}) or
+                         re.search(r"\b(?:result|previous|output|version|appears|screen|app|change|"
+                                   r"still|table|count|file|shown|data)\b",clause)):
+            return existing
+        if not (readings.intersection({'review','debug'}) or
+                re.search(r"\b(?:you|your|previous|again|still|anymore|before|expected)\b",clause)):
+            continue
+        lo,hi=max(0,m.start()-158),min(len(line),m.end()+208)
+        terms=sorted({k for k,i,j in cue.anchors(line) if lo<=i and j<=hi})
+        return ('review','demonstrated','observe',start+lo,start+hi,terms,[])
+
+
+def stronger(candidates,family,code,mode,spans,human,related,early,late,checks,kind,weight):
+    old=candidates.get(family)
+    p,c=early.get(family),late.get(family)
+    tag=code+mode+'.'+subject(p,c,spans,human,related)
+    if old and old[2][2]==mode:
+        if old[0]>=weight:
+            return
+        tag=old[2]
+    why=rules.reason_for(family,mode,p,c,spans)
+    why['support']=kind
+    candidates[family]=(max(weight,old[0] if old else 0),old[1] if old else 2,tag,
+                        provenance(why,tag,checks))
+
+
+def check_clauses(v,raw,candidates,human,related,early,late,checks):
+    if rules.QUOTED.search(v.request):
+        return
+    normalized=cue.clean(v.request)
+    families=set(early)|set(late)|{vocab.CODES[k[:2]][0] for k in checks}
+    witness=observation(normalized,raw,families)
+    if witness:
+        stronger(candidates,'review','V3','d',[witness],human,related,early,late,checks,
+                 'review-observation',11)
+
+    # Single-operation commands sometimes get read as fact questions because
+    # they begin with "can you". Require a requested operation *and* object.
+    text=normalized.strip()
+    delivery=[a for a in raw['build'] if a[1:3]==('asked','deliver')]
+    if (delivery and DELIVER.match(text) and DELIVERY_SCOPE.search(text)
+            and not AUDIT_QUESTION.search(text) and len(text.split())<=28):
+        if not raw['research']:
+            candidates.pop('research',None)
+        if 'decide' in candidates and not raw['decide'] and not rules.DECISION.search(text):
+            candidates.pop('decide')
+        stronger(candidates,'build','B4','q',delivery,human,related,early,late,checks,
+                 'direct-command',12)
+
+
 def reconcile(v,segments,context,acts,notes,review,records):
     tags,reasons,human,related=rules.resolve(v,segments,context,acts,notes,review)
     if v.input_kind!='text' or review:
@@ -71,6 +172,8 @@ def reconcile(v,segments,context,acts,notes,review,records):
         raise ValueError('missing_intent_read')
     checks=actions(records,acts)
     text=cue.clean(v.request).strip()
+    if CHECK_IN.fullmatch(text):
+        return ['C2c.none'],[{'support':'context-or-unclear','agreement':'rule','clause':None}],human,related
     if not text or rules.STATUS.fullmatch(text):
         return tags,reasons,human,related
     early={rules.parsed(t)[0]:rules.parsed(t) for t in human}
@@ -150,6 +253,7 @@ def reconcile(v,segments,context,acts,notes,review,records):
         if basis.get('support')=='inquiry+teaching':
             score+=4
         candidates[family]=(score,rank,tag,provenance(basis,tag,checks))
+    check_clauses(v,raw,candidates,human,related,early,late,checks)
     ranked=sorted(candidates.values(),key=lambda z:(-z[0],z[1]))[:3]
     if ranked:
         ranked.sort(key=lambda z:z[1])

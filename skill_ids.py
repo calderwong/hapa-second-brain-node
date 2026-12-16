@@ -77,6 +77,15 @@ def model_code(name):
 
 def parts(v):
     if not v.paired:
+        trace=v.run_window or {}
+        observed=trace.get('inputProfiles',()) if v.platform=='codex' and trace.get('turn') else ()
+        profiles={m.casefold() for m in observed if m.casefold() not in UNKNOWN}
+        if len(profiles)>1:
+            return 'MIX','MIX','multiple-input-profiles'
+        if profiles:
+            model=next(iter(profiles))
+            agent=AGENTS.get(model.removesuffix('-wm').split('-')[-1])
+            return agent or 'CDX',model_code(model),'input-run-family' if agent else 'input-run-product'
         return 'NA','NA','no-linked-text'
     values = [(m or '').strip().casefold() for m in v.models]
     distinct = sorted(set(m for m in values if m not in UNKNOWN))
@@ -220,15 +229,15 @@ def alias_table(locators, previous=()):
 def legend(locators):
     agents={v:k.title() for k,v in AGENTS.items()}
     agents.update(dict(CLIENT_ACTORS.values()))
-    agents.update(UNK='Agent not recorded', NA='No linked reply text',
+    agents.update(UNK='Agent not recorded', NA='No reply or known run profile',
                   MIX='Several families or an ambiguous agent')
     models=defaultdict(set)
     for x in locators:
-        for m in x['models']:
+        for m in (x['models'] if x['paired'] else (x.get('runWindow') or {}).get('inputProfiles',())):
             if m and str(m).strip().casefold() not in UNKNOWN:
                 models[x['modelCode']].add(m)
     definitions={k:' or '.join(sorted(v)) for k,v in models.items()}
-    definitions.update(NA='No linked reply text', UNK='Model not recorded',
+    definitions.update(NA='No reply or known run profile', UNK='Model not recorded',
                        MIX='Several recorded models', PART='Some message models missing',
                        SET='Model list at conversation level only')
     return {'harness':{v:k for k,v in HARNESSES.items()}, 'agent':agents, 'model':definitions}

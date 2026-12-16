@@ -214,6 +214,8 @@ def export(index):
         if report['measured']['roleRead']!=len(text):
             raise ValueError('role_evidence_gap')
         source.update({k:checked_value(report['measured'][k]) for k in ('linkedPrevious','roleRead')})
+        source['textIntervals']=sum(r['timeBasis']=='interval' for r in text)
+        source['textReplyParts']=sum(r['replyCount'] for r in text)
         following=paths.downstream(rows)
     data=dict(schema=SCHEMA,edition=index['edition'],through=day(index['through']),
               snapshot=day(index['scopeAt']),measurements=source,linked=units,lanes=lanes,

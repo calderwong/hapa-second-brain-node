@@ -41,6 +41,24 @@ def material(pair):
 
 
 class NativeRunTests(TestCase):
+    def test_profile_without_a_reply_is_distinct_from_execution(self):
+        context=lambda run,name:('turn_context',dict(turn_id=run,model=name))
+        w,p=setup([task('A'),context('A','gpt-6.1-sol'),message('one','user'),
+                   task('B'),message('two','user'),task('C'),message('three','user'),
+                   context('C','gpt-6-astra'),context('C','gpt-6.1-sol')])
+        expected=[('SOL','G61','input-run-family'),('NA','NA','no-linked-text'),
+                  ('MIX','MIX','multiple-input-profiles')]
+        for pair,want in zip(p,expected,strict=True):
+            v=material(pair)
+            v.paired=False
+            runs.bind(v,w.table(p)[str(pair.user.line)],Counter())
+            self.assertEqual(ids.parts(v),want)
+            self.assertFalse(ids.locator(v)['paired'])
+        v=material(p[0])
+        v.models=('gpt-6-astra',)
+        v.run_window=w.window(p[0])
+        self.assertEqual(ids.parts(v)[0],'AST')
+
     def test_follow_up_requires_a_direct_root_link(self):
         w,p=setup([task('A'),message('scope','user'),message('one'),
                    ('event_msg',dict(type='task_complete',turn_id='A')),

@@ -210,6 +210,7 @@ def dispatch(args):
         return dict(find.summary(row),**{k:row[k] for k in keys},edition=index['edition'],
                     previous=earlier,previousBasis=parent[1] if earlier else None,nextInputs=following,
                     roleCheck=row.get('actorChecks'),roleWindows=row.get('actorWindows'),
+                    inputProfiles=(row.get('runWindow') or {}).get('inputProfiles',[]),
                     nativeTurn=(row.get('runWindow') or {}).get('turn'))
     if args.operation=='review':
         with publishing(cfg):

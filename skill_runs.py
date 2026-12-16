@@ -14,7 +14,7 @@ import second_brain as brain
 import skill_sources as src
 
 
-VERSION='hapa.codex-run-windows/1'
+VERSION='hapa.codex-run-windows/2'
 IDENTIFIER=re.compile(r'[a-zA-Z0-9_.:-]{1,180}')
 
 
@@ -32,6 +32,7 @@ class Markers:
         self.by_line={}
         self.roots={}
         self.closed={}
+        self.input_profiles=defaultdict(set)
         self.active=None
 
     def watch(self,events):
@@ -41,6 +42,13 @@ class Markers:
                 run=identity(p.get('turn_id'))
                 if run or kind=='event_msg':
                     self.active=run
+                # An explicit turn context establishes the configured model,
+                # even if this particular human input never receives a reply.
+                # No inheritance from a previous run or attribution from text.
+                model=p.get('model')
+                if (kind=='turn_context' and run and isinstance(model,str) and
+                        re.fullmatch(r'[a-zA-Z0-9_.:+/-]{1,100}',model)):
+                    self.input_profiles[run].add(model)
                 root=identity(p.get('root_turn_id'))
                 if run and root and self.roots.setdefault(run,root)!=root:
                     raise ValueError('ambiguous_native_root')
@@ -70,7 +78,7 @@ class Markers:
                 'unknown' if not k or not run else 'other')
             groups.append([end,k,root,relation])
         return dict(turn=run,root=self.roots.get(run),state=self.closed.get(run),
-                    groups=groups)
+                    groups=groups,inputProfiles=sorted(self.input_profiles.get(run,())))
 
     def table(self,pairs):
         data={}

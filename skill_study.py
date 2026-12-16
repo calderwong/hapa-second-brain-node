@@ -93,7 +93,11 @@ def source_order(edition):
                 p=edition.items.get(v.branch_parent)
                 if p and p.conversation==conversation and p.native_thread==v.native_thread and p.ref!=v.ref:
                     parents[v.ref]=(p,'native-parent')
-            elif v.origin=='openai_export':
+            elif (v.origin=='openai_export' or
+                  v.platform=='chatgpt' and v.origin.startswith('connector_interval') and
+                  (v.time_basis=='source' or v.clock_basis=='source')):
+                # An exact native input may have gained a reply from a different
+                # representation. That does not turn the source into a list.
                 # A missing or alternative branch is not a linear neighbor.
                 pass
             elif previous and previous.native_thread==v.native_thread:

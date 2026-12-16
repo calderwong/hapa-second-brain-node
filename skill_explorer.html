@@ -95,7 +95,7 @@ footer p{max-width:82ch;font-size:14px;color:var(--soft)}
 <label>Specific action<select id="code"></select></label>
 <label>Project key<select id="project"></select></label>
 <label>Recorded by<select id="harness"></select></label>
-<label>Response family<select id="agent"></select></label>
+<label>Agent or product<select id="agent"></select></label>
 <label>Model code<select id="model"></select></label>
 <label>Reply evidence<select id="state"></select></label>
 <label>Prior reading<select id="reading"></select></label>
@@ -113,7 +113,7 @@ footer p{max-width:82ch;font-size:14px;color:var(--soft)}
 <p>IDs start with the human input time in UTC. A tilde means the recorded time is the start of the source interval. UNDATED keeps the source sequence when available. Each suffix points to a single human occurrence. A corrected timestamp can change the display ID while the earlier ID remains usable.</p>
 <p>Use “Followed by” to find a second activity in the next five recorded inputs on a source path. A branch can have several continuations. Each starting input counts once. A later request can show how an idea developed. Timing alone cannot establish that one event caused the next.</p>
 <p>Codex runs may include several human inputs. Open the run details to isolate them. Each input keeps only its own response window. A later run needs an explicit link back to the input’s run to supply a reply.</p>
-<p>Agent, model and harness are separate. A family such as SOL can come from a model identifier. A product such as CDX identifies the recorded client. Neither identifies an individual person or claims an adopted persona. NA means no text reply, UNK means missing metadata, PART means an incomplete model list, SET means thread-level alternatives and MIX means multiple values.</p>
+<p>Agent, model and harness are separate. A family such as SOL can come from a model identifier. A product such as CDX identifies the recorded client. Neither identifies an individual person or claims an adopted persona. When a Codex input has no visible reply, an explicit run profile can still identify the configured model. NA means no linked text or known profile, UNK means missing metadata, PART means an incomplete model list, SET means thread-level alternatives and MIX means multiple values.</p>
 <p>An input can have up to three activities. “Asked” identifies requested work, “Demonstrated” identifies a judgment or action in the input, and “Reported” describes earlier work. These are interpretations. The human reading, contextual reading and role check use the same model. Agreement cannot establish someone’s expertise. Earlier notes are reading aids and overlapping notes add no turns.</p>
 <p>Private index. This local page has no network connection. Identifiers, counts, labels and the local lookup command are included. Messages appear only after you open a local result. Keep this page and the results on your computer.</p>
 </details><p id="edition"></p></footer>
@@ -124,7 +124,7 @@ const $=id=>document.getElementById(id);
 const db=JSON.parse($('db').textContent), count=n=>n.toLocaleString('en-US'), own=(o,k)=>Object.hasOwn(o,k);
 function el(t,text='',cls=''){const n=document.createElement(t);n.textContent=text;if(cls)n.className=cls;return n}
 function button(s,fn,cls=''){const b=el('button',s,cls);b.type='button';b.addEventListener('click',fn);return b}
-const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
+const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','input-run-family':'configured run family','input-run-product':'configured client','multiple-input-profiles':'multiple run profiles','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
 const roles={q:'Asked',d:'Demonstrated',r:'Reported',c:'Context'},states={
  'later-run-only':'Later run only','linked':'Linked reply','no-visible-text':'No visible reply','nonterminal':'No closing event','partial':'Partial reply','open':'Turn in progress'};
 const label=f=>f[0].toUpperCase()+f.slice(1),support={'actor-reading':'Human role check','actor+clause':'Role check and human phrase','review-observation':'Result compared with expectation','direct-command':'Explicit instruction','both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
@@ -330,7 +330,7 @@ function detail(){
  const identity=el('div','','group');
  const id=el('code',r.id);id.id='selected-id';
  const explain=['agent','model','harness'].map(k=>r[k]+' · '+(db.legend[k][r[k]]||'Unspecified'));
- identity.append(el('h3','Original turn'),id,el('p',explain.join('   /   '),'small'),el('p',r.parts?'Attribution from '+(basis[r.agentFrom]||r.agentFrom)+'.':'No reply metadata.','small'));
+ identity.append(el('h3','Original turn'),id,el('p',explain.join('   /   '),'small'),el('p',r.parts?'Attribution from '+(basis[r.agentFrom]||r.agentFrom)+'.':r.agentFrom==='no-linked-text'?'No reply metadata.':'Configured for this input · '+(basis[r.agentFrom]||r.agentFrom)+'. No visible reply.','small'));
  identity.append(el('p',states[r.state]+' · '+unit(r.words,'input word')+' · '+unit(r.replyWords,'reply word')+
      (r.parts?' · '+unit(r.parts,'message'):'')+(r.finals?' · '+r.finals+' marked final':'')+'.','small'));
  if(r.run){

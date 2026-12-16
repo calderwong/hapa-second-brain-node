@@ -10,6 +10,14 @@ Activities can overlap. Studying how a phenomenon works and asking for an explan
 
 The private **Turn finder** opens as an ordinary offline HTML file. Search by ID, activity, subject, project key, client or date. Follow a conversation in source order. The page contains identifiers and labels. Select **Retrieve the exact exchange** to copy a local command. The command writes one result file beside the index. Open it in the same pane to read the human input, individual replies and any requested interpretations. **Clear loaded text** closes that in-page reading. The source records and the local result remain with the owner.
 
+## Follow a line of learning
+
+In the private finder, set the first activity, then expand **Follow-up activity** and choose where you want the work to go next. Choose **Same named subject** to require a shared, identified subject on the two matching tags. Open a result to see the distance and the follow-up ID. **Include follow-up** prepares a single private request for both exchanges. **Follow this path** shows the direct predecessor and each recorded continuation. **Why these labels?** shows where the readings agree or differ.
+
+The public activity view answers a related aggregate question. Among the starting inputs that have another recorded input, how many lead to a selected activity in the next five positions? The second activity may be an ask, a report or something the writer does in the message. Count each starting input once per destination. A later build request following research can help locate useful context. It cannot prove the research caused the build, or that someone released the result.
+
+Where the source is a graph, follow the parent links, even when a different reply was generated later. For recorded sequences, use native position or a supported ordering within one session. Missing or ambiguous links stop traversal. Time-only neighbors and native parent links have different provenance. Entire conversation browsing may include parallel branches, and remains distinct from following one path.
+
 ## Human inputs and agent runs
 
 A human input can start a run or change a run already in progress. In Codex each input keeps a separate sortable ID and the original native turn ID. Open the **Codex run** details to see the related inputs, or use `show` to find `nativeTurn` and `find --run` to select them together. A run ID alone can have several matches.
@@ -33,7 +41,7 @@ Example from the synthetic fixture
 - Fixed-width UTC first. The human input supplies the time. A tilde following `Z` identifies the start of a recorded interval. Zero padding preserves sorting and does not assert subsecond precision. For simultaneous events the suffix gives a stable tiebreaker. Use conversation position to follow source order.
 - `UNDATED.<group>.<sequence>` keeps the original ordering within that group where available. Unordered records use `UNDATED`. File dates, guessed offsets and import times never fill gaps in the timeline.
 - The agent code comes from an explicit actor, a recorded response family or a known product, in that order. Inspect `agentBasis` to tell which. For example, `AST` and `SOL` can identify families while `CDX` identifies the client alone. A family name says nothing about which individual session or persona supplied an answer.
-- Model and harness are independent. `CX` is Codex, `CG` ChatGPT, `WS` Windsurf, `NL` NotebookLM, `HM` Hermes, `BI` Bionic, `PI` Pi and `GR` Grok. `NA` means no linked reply text. `UNK` means unrecorded information, `PART` incomplete model metadata, `SET` alternatives at thread scope and `MIX` multiple observations. Other model names get short stable lookup codes. Use `legend` for the exact edition.
+- Model and harness are independent. `CX` is Codex, `CG` ChatGPT, `WS` Windsurf, `NL` NotebookLM, `HM` Hermes, `BI` Bionic, `PI` Pi and `GR` Grok. A Codex input without a visible response may still have an explicit model from its exact native run. In that case `agentBasis` identifies the input profile and `inputProfiles` preserves its source. A configured model does not establish that the model answered. `NA` means neither a reply nor a profile was linked. `UNK` means unrecorded information, `PART` incomplete model metadata, `SET` alternatives at thread scope and `MIX` multiple observations. Other model names get short stable lookup codes. Use `legend` for the exact edition.
 - The last 24 hexadecimal characters come from an immutable source occurrence. The complete private crosswalk retains the original ID or native position, source conversation, input digest, revision, exact reply member IDs, message boundaries and source custody. Corrected times or attribution can produce a new readable ID. The previous full handle continues to work for an unchanged input. Reject collisions, changed inputs and guesses from a suffix. A label grants no access.
 
 ## Local agent interface
@@ -48,11 +56,14 @@ python3 -B second_brain.py skill-turns --config "$CFG" find --family explain --t
 python3 -B second_brain.py skill-turns --config "$CFG" find --family review --role demonstrated
 python3 -B second_brain.py skill-turns --config "$CFG" find --side human --query "wave frequency"
 python3 -B second_brain.py skill-turns --config "$CFG" find --code R3 --since 2025-01-01 --until 2025-12-31
+python3 -B second_brain.py skill-turns --config "$CFG" find --family research --then build --same-subject
+python3 -B second_brain.py skill-turns --config "$CFG" find --agent SOL --model G61 --harness CX
 python3 -B second_brain.py skill-turns --config "$CFG" find --near "$ID"
 python3 -B second_brain.py skill-turns --config "$CFG" find --thread "$ID" --limit 25
 python3 -B second_brain.py skill-turns --config "$CFG" show "$ID"
 python3 -B second_brain.py skill-turns --config "$CFG" find --run "$CODEX_RUN" --order earliest
 python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" --out human.private.json
+python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" "$FOLLOWING_ID" --replies --out path.private.json
 python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" --replies --notes --out exchange.private.json
 ```
 
@@ -93,6 +104,9 @@ Run one inspected local process at a time. Use a fresh scope filename to advance
 # Reconcile human evidence and run the contextual reading
 "$LOCAL_MODEL_PYTHON" -I -B skill_study.py --config "$CFG" --seconds 21600
 
+# Independently classify actions performed, requested or reported in the human input
+"$LOCAL_MODEL_PYTHON" -I -B skill_purpose.py --config "$CFG" --seconds 21600
+
 python3 -B second_brain.py skill-turns --config "$CFG" build
 python3 -B second_brain.py skill-turns --config "$CFG" verify-links
 python3 -B second_brain.py skill-turns --config "$CFG" explore
@@ -100,9 +114,9 @@ python3 -B second_brain.py skill-turns --config "$CFG" export
 ```
 
 - The local MLX adapter is pinned by profile and code. It uses constrained outputs, a bounded prompt and a single lock. Examine `skill_judge.prepare_model` and the memory budget before use. No automatic model installation or remote fallback. A foreground lease stops on timeout or a `STOP` marker. A deliberate resume validates each completed window. An interruption never converts an unfinished input into zero.
-- Pass one reads the full human text in bounded parts and carries recent human context. Parts reunite under one ID. Pass two independently reads the current utterance with source-local predecessor context, short reply excerpts, and available evidence from the verified Sol, Luna, Ornith, chapter and volume readings. Large inputs can be excerpted in the second view. The two views use the same local model. They can share mistakes.
-- Each input receives one to three distinct activity families with a specific action, subject and role. The reconciliation checks the human clause, the two views and the speaker. Duplicated agent notes cannot add counts. A conversation-wide summary cannot establish a skill on its own. The source actor, answer roles, model interpretations and owner review remain separate. Only the active families contribute to experience totals.
+- Pass one reads the full human text in bounded parts and carries recent human context. Parts reunite under one ID. Pass two independently reads the current utterance with source-local predecessor context, short reply excerpts, and available evidence from the verified Sol, Luna, Ornith, chapter and volume readings. Large inputs can be excerpted in the second view. A third pass reads the human input again using action verbs. It separates what the author does in the text, what they ask of a collaborator and what they say they already did. Very short messages may include the preceding human message. This pass never receives an assistant answer, prior classifications or a requested distribution. All three readings use the same local model and can share mistakes.
+- Each input receives one to three distinct activity families with a specific action, subject and role. The reconciliation checks the human clause, three readings and speaker. A specific criticism can be visible in the writing even if a first pass called it a problem report. A direction to deploy something can be a request even when it begins with “can you”. The private finder retains the earlier interpretations and the evidence for each chosen tag. Duplicated agent notes cannot add counts. A conversation-wide summary cannot establish a skill on its own. The source actor, answer roles, model interpretations and owner review remain separate. Only the active families contribute to experience totals.
 - To preview a correction, set `corrections` to a new empty 0600 file ending in `.private.jsonl` beside the private manifest. Use `skill-turns --config "$CFG" review "$ID" --revision "$REV" --reason subject --reviewer "$REVIEWER" --tag R2q.physics`. The tag has a specific action, a role letter and a subject key from `legend`. Repeat `--tag` up to three times. Use your actual reviewer code. Inspect the result, then add `--append` to record it, plus `--head` with the previous review digest whenever one exists. Rebuild to apply it.
 - Review discrepancies locally. A correction references the exact `occurrence` and `revision` from `show`, a `reviewer`, `supersedes` (previous review digest or null), `reason` (actor, subject, intent, quotation, scope or withdraw) and `tags`. `id` is the SHA-256 of the canonical compact JSON of those other fields. Withdraw with an empty tag list. Old digests, broken chains or stale revisions stop compilation. Corrections change interpretations without editing a source message.
-- `build` needs complete coverage from both passes. It validates unique IDs, atomic file boundaries, the approved source policy and a reversible edition pointer. `verify-links` independently reopens messages, checks all parts of each visible reply in order and reports aggregate counts. Partial and absent sources stay explicit. The general collaboration archive, delegated work and execution jobs have different denominators.
+- `build` needs complete coverage from all three readings. It validates unique IDs, atomic file boundaries, the approved source policy and a reversible edition pointer. `verify-links` independently reopens messages, checks all parts of each visible reply in order and reports aggregate counts. Partial and absent sources stay explicit. The general collaboration archive, delegated work and execution jobs have different denominators.
 - `export` builds a separate, aggregate-only candidate under the private target. Its inputs are fixed vocabulary, dates, counts, a version digest and project keys. Review public project membership and validate the destination schema before incorporation. Never mirror the owner directory. The `explore` page, search postings, ID crosswalk and retrieved files remain owner-only. Aggregated skill activity is evidence of participation. Inferring work delivered, independent expertise or demonstrated proficiency requires separate evidence.

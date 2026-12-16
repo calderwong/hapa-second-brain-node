@@ -99,3 +99,11 @@ class Following(unittest.TestCase):
         last.origin='openai_export'
         last.branch_parent=None
         self.assertNotIn(last.ref,paths.links(ed))
+        # A visible response added from a secondary reader does not supply
+        # a parent for an unplaced or root input in the original source.
+        for v in ed.items.values():
+            v.platform='chatgpt'
+            v.origin='connector_interval'
+            v.time_basis='source'
+            v.branch_parent=None
+        self.assertFalse(paths.links(ed))
