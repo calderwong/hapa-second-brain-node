@@ -126,7 +126,7 @@ const $=id=>document.getElementById(id);
 const db=JSON.parse($('db').textContent), count=n=>n.toLocaleString('en-US'), own=(o,k)=>Object.hasOwn(o,k);
 function el(t,text='',cls=''){const n=document.createElement(t);n.textContent=text;if(cls)n.className=cls;return n}
 function button(s,fn,cls=''){const b=el('button',s,cls);b.type='button';b.addEventListener('click',fn);return b}
-const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','input-run-family':'configured run family','input-run-product':'configured client','multiple-input-profiles':'multiple run profiles','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
+const basis={'recorded-product':'recorded product','recorded-model-family':'recorded model family','input-run-family':'configured run family','input-run-product':'configured client','input-message-product':'model recorded on the human message','multiple-input-profiles':'multiple run profiles','mixed-families':'multiple families','no-linked-text':'no linked text','unrecorded-agent':'no recorded agent'};
 const roles={q:'Asked',d:'Demonstrated',r:'Reported',c:'Context'},states={
  'later-run-only':'Later run only','linked':'Linked reply','no-visible-text':'No visible reply','nonterminal':'No closing event','partial':'Partial reply','open':'Turn in progress'};
 const label=f=>f[0].toUpperCase()+f.slice(1),support={'actor-reading':'Human role check','actor+clause':'Role check and human phrase','review-observation':'Result compared with expectation','direct-command':'Explicit instruction','both-reads':'Both readings','both-reads+clause':'Both readings and a phrase','reading+clause':'Reading and a phrase','human-clause':'Human phrase','inquiry+teaching':'Question and explanation','human-reading':'Human input pass','context-reading':'Context pass','context-or-unclear':'Surrounding context','owner-review':'Owner correction','human-report':'Report of earlier work','source-placement':'Input type'};
@@ -367,7 +367,7 @@ function detail(){
  const identity=el('div','','group');
  const id=el('code',r.id);id.id='selected-id';
  const explain=['agent','model','harness'].map(k=>r[k]+' · '+(db.legend[k][r[k]]||'Unspecified'));
- identity.append(el('h3','Original turn'),id,el('p',explain.join('   /   '),'small'),el('p',r.parts?'Attribution from '+(basis[r.agentFrom]||r.agentFrom)+'.':r.agentFrom==='no-linked-text'?'No reply metadata.':'Configured for this input · '+(basis[r.agentFrom]||r.agentFrom)+'. No visible reply.','small'));
+ identity.append(el('h3','Original turn'),id,el('p',explain.join('   /   '),'small'),el('p',r.parts?'Attribution from '+(basis[r.agentFrom]||r.agentFrom)+'.':r.agentFrom==='no-linked-text'?'No reply metadata.':'Input metadata · '+(basis[r.agentFrom]||r.agentFrom)+'. No visible reply.','small'));
  identity.append(el('p',states[r.state]+' · '+unit(r.words,'input word')+' · '+unit(r.replyWords,'reply word')+
      (r.parts?' · '+unit(r.parts,'message'):'')+(r.finals?' · '+r.finals+' marked final':'')+'.','small'));
  if(r.run){

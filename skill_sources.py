@@ -92,6 +92,7 @@ class Item:
     context_class: str | None = None
     ledger_link: str | None = None
     run_window: dict | None = None
+    input_profile: dict | None = None
     reply_phases: str = ''    # C commentary, F final, U phase not recorded
 
     def accept(self, body, source):
@@ -129,7 +130,8 @@ class Item:
                    self.time_basis, self.input_stamp, self.clock, self.clock_basis, self.input_kind,
                    self.actor_label, self.raw_key, self.source_order, self.alignment,
                    self.edition_source, self.reply_parts, self.reply_phases, self.body_hash, self.branch_parent,
-                   self.owner_reply_state, self.interval, self.agent_basis, self.context_class, self.run_window)
+                   self.owner_reply_state, self.interval, self.agent_basis, self.context_class, self.run_window,
+                   *([self.input_profile] if self.input_profile else []))
 
     @property
     def presentation(self):

@@ -56,6 +56,21 @@ def time_observation(v, message, origin, counts):
     v.clock = t.isoformat()
 
 
+def input_model(v,message,origin,revision):
+    """Only a profile on the exact human message. Never read a hidden response or thread default."""
+    if v.platform!='chatgpt' or origin!='openai_export':
+        return
+    model=message.model
+    if not isinstance(model,str) or model.strip().casefold() in ids.UNKNOWN:
+        return
+    if not re.fullmatch(r'[A-Za-z0-9_+./:-]{1,128}',model) or v.input_id!=message.key:
+        raise ValueError('unexpected_input_profile')
+    observation={'model':model,'source':revision,'basis':'input-message'}
+    if v.input_profile and v.input_profile!=observation:
+        raise ValueError('conflicting_input_profile')
+    v.input_profile=observation
+
+
 def source_refs(pair, platform):
     return tuple((str(m.line) if platform=='codex' else m.key,
                   m.key, src.checksum(brain.scrub_sensitive_text(m.body)))
@@ -142,6 +157,7 @@ class Collector:
         if getattr(pair.user,'parent_key',None):
             v.branch_parent=src.key(platform,tid,pair.user.parent_key)
         time_observation(v,pair.user,origin,counts)
+        input_model(v,pair.user,origin,rev)
         if v.paired and v.reply_digest!=src.checksum(visible):
             return
         v.edition_source=rev

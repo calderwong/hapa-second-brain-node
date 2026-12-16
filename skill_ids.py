@@ -79,6 +79,8 @@ def parts(v):
     if not v.paired:
         trace=v.run_window or {}
         observed=trace.get('inputProfiles',()) if v.platform=='codex' and trace.get('turn') else ()
+        if v.platform=='chatgpt' and v.input_profile:
+            return 'GPT',model_code(v.input_profile['model']),'input-message-product'
         profiles={m.casefold() for m in observed if m.casefold() not in UNKNOWN}
         if len(profiles)>1:
             return 'MIX','MIX','multiple-input-profiles'
@@ -164,6 +166,7 @@ def locator(v):
                 agentCode=parts(v)[0], modelCode=parts(v)[1], harnessCode=HARNESSES[v.platform],
                 actor=v.actor_label, originalStamp=v.input_stamp, inputKind=v.input_kind,
                 at=instant(v).isoformat() if instant(v) else None,
+                inputProfile=v.input_profile,
                 runWindow=v.run_window, nativeThread=v.native_thread, nativeInput=v.input_id, inputDigest=v.digest,
                 inputMessage=v.message, ownerTurn=v.owner_turn, sourceVersion=v.native_source,
                 sourceOrder=v.prompt_order, paired=v.paired, complete=v.complete,
@@ -226,6 +229,12 @@ def alias_table(locators, previous=()):
     return {ref:sorted(v) for ref,v in old.items()}
 
 
+def input_profiles(row):
+    if row.get('inputProfile'):
+        return [row['inputProfile']['model']]
+    return (row.get('runWindow') or {}).get('inputProfiles',[])
+
+
 def legend(locators):
     agents={v:k.title() for k,v in AGENTS.items()}
     agents.update(dict(CLIENT_ACTORS.values()))
@@ -233,7 +242,7 @@ def legend(locators):
                   MIX='Several families or an ambiguous agent')
     models=defaultdict(set)
     for x in locators:
-        for m in (x['models'] if x['paired'] else (x.get('runWindow') or {}).get('inputProfiles',())):
+        for m in (x['models'] if x['paired'] else input_profiles(x)):
             if m and str(m).strip().casefold() not in UNKNOWN:
                 models[x['modelCode']].add(m)
     definitions={k:' or '.join(sorted(v)) for k,v in models.items()}

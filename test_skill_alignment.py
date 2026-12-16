@@ -30,6 +30,28 @@ class Chronology(unittest.TestCase):
         v.paired=False
         self.assertEqual(ids.parts(v),('NA','NA','no-linked-text'))
 
+    def test_user_message_profile_does_not_become_a_reply(self):
+        v=fake(0)
+        v.platform='chatgpt'
+        v.paired=False
+        v.actor_label='OpenAI ChatGPT'
+        msg=cs.Message('0',v.input_stamp,v.request,'synthetic','bidi')
+        a.input_model(v,msg,'connector_interval','one')
+        self.assertEqual(ids.parts(v),('NA','NA','no-linked-text'))
+        before=v.revision
+        a.input_model(v,msg,'openai_export','two')
+        self.assertNotEqual(before,v.revision)
+        self.assertEqual(ids.parts(v),('GPT','BIDI','input-message-product'))
+        loc=ids.locator(v)
+        self.assertEqual(ids.input_profiles(loc),['bidi'])
+        self.assertEqual(ids.legend([loc])['model']['BIDI'],'bidi')
+        self.assertFalse(loc['paired'])
+        v.paired=True
+        self.assertEqual(ids.parts(v),('SOL','G61','recorded-model-family'))
+        msg.key='wrong'
+        with self.assertRaisesRegex(ValueError,'unexpected_input_profile'):
+            a.input_model(v,msg,'openai_export','two')
+
     def test_clock_authority(self):
         v=fake(1)
         d=Counter()

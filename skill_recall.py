@@ -332,7 +332,7 @@ def packet(cfg,index,row,materials,*,replies=False,notes=False,source=None):
                   conversation=row['conversation'],position=row['position'],inputKind=row['inputKind'],
                   occurrence=row['occurrence'],revision=row['revision'],nativeThread=row['nativeThread'],
                   nativeTurn=(row.get('runWindow') or {}).get('turn'),
-                  runWindow=row.get('runWindow'),
+                  runWindow=row.get('runWindow'),inputProfile=row.get('inputProfile'),
                   nativeMessage=row['nativeInput'],ownerMessage=row['inputMessage'],ownerTurn=row['ownerTurn'],
                   originalKey=row['rawKey'],tags=row['tags'],source=row['alignment'],
                   user=dict(role='user',text=text),replyStatus=row['ownerReplyState'],
