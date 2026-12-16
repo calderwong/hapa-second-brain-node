@@ -120,6 +120,17 @@ def project(pairs,others):
                 links=dict(sorted(hits.items())))
 
 
+def dimensions(pairs,harnesses):
+    """Disjoint counts within each split. Never group by private thread or actor."""
+    channels={h:{k:0 for k in ROLES} for h in sorted(harnesses)}
+    mentions={name:{k:0 for k in ROLES} for name in ('inputs','responses','other')}
+    for r,i in pairs:
+        role=r['tags'][i][2]
+        channels[r['harness']][role]+=1
+        mentions[inv.mention_group(r)][role]+=1
+    return dict(channels=channels,mentions=mentions)
+
+
 def time_buckets(rows):
     """Full human text scope, including rows with no visible reply."""
     by_month=defaultdict(list)
@@ -136,7 +147,7 @@ def time_buckets(rows):
             raise ValueError('unsupported_channel')
         by_month[month,h].append(row)
         by_source[h].append(row)
-        k='inputs' if row['projects'] else 'responses' if row['replyProjects'] else 'other'
+        k=inv.mention_group(row)
         by_mention[k].append(row)
     return dict(
         calendar=[dict(month=m,harness=h,**volume(by_month[m,h])) for m,h in sorted(by_month)],
@@ -231,6 +242,8 @@ def export(index):
               areas={a:metrics(areas[a]) for a in AREAS},
               skills={k:aggregate(v,codes=True) for k,v in sorted(skills.items())},
               projects={k:project(projects[k],mentioned[k]) for k in sorted(index['catalog'])})
+    for key,row in data['actions'].items():
+        row['bySource']=dimensions(families[key],data['channels'])
     # No raw values from free-form inputs, profile metadata, notes or model rationales.
     if len(inv.compact(data).encode())>1536*1024:
         raise ValueError('aggregate_too_large')

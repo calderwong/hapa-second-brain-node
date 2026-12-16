@@ -80,6 +80,10 @@ async function run(){
   await p.locator('#clear').click();
   await p.locator('#activity').selectOption('research');
   await p.locator('#more summary').click();await within();
+  await p.locator('#mention').selectOption('inputs');
+  if(mode==='fixture')assert.equal(await amount(),1);
+  else assert.ok(await amount()<=research);
+  await p.locator('#mention').selectOption('');
   await p.locator('#also').selectOption('explain');
   const simultaneous=await amount();
   if(mode==='fixture')assert.equal(simultaneous,1);

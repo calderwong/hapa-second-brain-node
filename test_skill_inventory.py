@@ -130,6 +130,22 @@ class Inventory(TestCase):
         with self.assertRaisesRegex(ValueError,'changed_input_revision'):
             ids.alias_table(doc['rows'],other['rows'])
 
+    def test_source_splits_return_the_same_human_inputs_as_search(self):
+        doc,_=fixture()
+        doc['rows'][next(i for i,r in enumerate(doc['rows']) if 'V4r.physics' in r['tags'])]['replyProjects']=['optics']
+        a=projection.export(doc)
+        for name,action in a['actions'].items():
+            for dimension,group in action['bySource'].items():
+                option='harness' if dimension=='channels' else 'mention'
+                self.assertEqual(set(group),set(a[dimension]))
+                for role in projection.ROLES:
+                    label=a['roles'][role]
+                    self.assertEqual(sum(v[role] for v in group.values()),action['roles'][role])
+                    for key,counts in group.items():
+                        self.assertEqual(counts[role],find.lookup(doc,family=name,role=label,**{option:key})['total'])
+        self.assertEqual(find.lookup(doc,mention='responses')['total'],1)
+        self.assertEqual(find.lookup(doc,mention='other')['total'],3)
+
     def test_measurements(self):
         doc,_=fixture()
         p=projection.export(doc)

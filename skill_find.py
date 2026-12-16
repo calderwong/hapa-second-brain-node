@@ -202,11 +202,13 @@ def summary(row):
 
 def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side='any',near=None,
            project=None,agent=None,model=None,harness=None,since=None,until=None,source=None,
-           status=None,order='recent',thread=None,run=None,also=None,then=None,same_subject=False, **facets):
+           status=None,order='recent',thread=None,run=None,mention=None,also=None,then=None,same_subject=False, **facets):
     if not 1<=limit<=100 or offset<0:
         raise ValueError('bad_window')
     if project and project not in index['catalog']:
         raise ValueError('unknown_project')
+    if mention and mention not in ('inputs','responses','other'):
+        raise ValueError('unknown_mention_group')
     if also and (also not in set(vocab.TRACK)-{'coordinate','unresolved'} or
                  not facets.get('family') or also==facets['family']):
         raise ValueError('distinct_activity_required')
@@ -235,6 +237,8 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
         if run is not None and (not run or (r.get('runWindow') or {}).get('turn')!=run):
             continue
         if project and project not in r['projects']:
+            continue
+        if mention and (r['inputKind']!='text' or inv.mention_group(r)!=mention):
             continue
         if status and status!=r['ownerReplyState']:
             continue

@@ -79,6 +79,11 @@ def anchors_for(v,project_match):
     return acts,direct
 
 
+def mention_group(row):
+    """One group per input. Human mentions take precedence over linked replies."""
+    return 'inputs' if row['projects'] else 'responses' if row['replyProjects'] else 'other'
+
+
 def note_packet(material):
     """Visible interpretation data for both the reader and its offline verifier."""
     return [dict(lane=n.kind,id=n.identifier,source=n.source,
