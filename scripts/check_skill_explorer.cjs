@@ -58,13 +58,21 @@ async function run(){
   await rows.first().click();await within();
   if(mode==='fixture'){
     if(out)await p.screenshot({path:out+'-mobile.jpg',quality:76});
-    const packet={id:lookup,schema:'hapa.owner-turn/2',edition:'a'.repeat(64),user:{text:'<style>not markup</style>'},
-      replyCount:1,replies:[{ordinal:1,phase:'final_answer',text:'Example reply'}]};
+    const reply={id:'a',role:'assistant',model:'gpt-6.1-sol',ordinal:1,phase:'final_answer',text:'A prism changes direction'};
+    const packet={id:lookup,schema:'hapa.owner-turn/2',edition:'a'.repeat(64),user:{role:'user',text:'How does refraction work?'},
+      replyCount:1,replies:[reply],interpretations:[{id:'synthetic',source:'prism',lane:'sol',basis:'linked',
+        text:'🌈 <style>not markup</style>',chapter:'',revision:''}]};
     const load=x=>p.locator('#load').setInputFiles({name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(x))});
-    await load({...packet,id:'invalid'});
-    await p.locator('#message').filter({hasText:'does not match'}).waitFor();
+    for(const edited of [{id:'invalid'},{user:{role:'user',text:'<style>not markup</style>'}},
+        {replies:[{...reply,text:'A different answer.'}]},{replies:[{...reply,id:'elsewhere'}]},
+        {replies:[]},{interpretations:[{lane:'extra',text:'invented'}]}]){
+      await load({...packet,...edited});
+      await p.locator('#message').filter({hasText:'does not match'}).waitFor();
+      assert.equal(await p.locator('#unsealed').count(),0)
+    }
     await load(packet);
     await p.locator('#unsealed').waitFor();
+    assert.ok((await p.locator('#unsealed').textContent()).includes('🌈 <style>not markup</style>'));
     assert.equal(await p.locator('#unsealed style').count(),0);
     await p.getByRole('button',{name:'Clear loaded text'}).click();
     assert.equal(await p.locator('#unsealed').count(),0);

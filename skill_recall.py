@@ -20,14 +20,8 @@ import skill_scaffold as sc
 import skill_sources as src
 
 
-def response(row, joined):
-    if not row['paired'] or not joined:
-        raise ValueError('no_verified_text_reply')
-    if (row['replyDigest']!=src.checksum(joined) or row['responseHash']!=cs.digest(joined) or
-            len(row['replyParts'])!=row['replyCount']):
-        raise ValueError('response_revision_changed')
-    start=0
-    messages=[]
+def reply_layout(row):
+    """One ordered source of identity, run attribution and message boundaries."""
     run=row.get('runWindow')
     members=[]
     if run:
@@ -38,7 +32,26 @@ def response(row, joined):
             start_index=end
         if len(members)!=row['replyCount']:
             raise ValueError('different_selected_run_size')
-    for i,(ref,expected,n) in enumerate(row['replyParts']):
+    for i,(ref,_,_) in enumerate(row['replyParts']):
+        phase=(row.get('replyPhases') or 'U'*row['replyCount'])[i]
+        part=dict(id=ref,ordinal=i+1,role='assistant',
+                  phase={'C':'commentary','F':'final_answer','U':None}[phase],
+                  model=row['models'][i] if i<len(row['models']) else None)
+        if run:
+            part.update(nativeTurn=members[i][0],runRelation=members[i][1])
+        yield part
+
+
+def response(row, joined):
+    if not row['paired'] or not joined:
+        raise ValueError('no_verified_text_reply')
+    if (row['replyDigest']!=src.checksum(joined) or row['responseHash']!=cs.digest(joined) or
+            len(row['replyParts'])!=row['replyCount']):
+        raise ValueError('response_revision_changed')
+    messages=[]
+    start=0
+    for part,(ref,expected,n) in zip(reply_layout(row),row['replyParts']):
+        i=part['ordinal']-1
         if i:
             if joined[start:start+1]!='\n':
                 raise ValueError('missing_response_separator')
@@ -46,13 +59,7 @@ def response(row, joined):
         body=joined[start:start+n]
         if len(body)!=n or src.checksum(body)!=expected:
             raise ValueError('response_boundary_changed')
-        phase=(row.get('replyPhases') or 'U'*row['replyCount'])[i]
-        messages.append(dict(id=ref,ordinal=i+1,role='assistant',
-                             phase={'C':'commentary','F':'final_answer','U':None}[phase],
-                             model=row['models'][i] if i<len(row['models']) else None,
-                             text=body))
-        if run:
-            messages[-1].update(nativeTurn=members[i][0],runRelation=members[i][1])
+        messages.append(dict(part,text=body))
         start+=n
     if start!=len(joined) or not messages:
         raise ValueError('unexpected_response_tail')
@@ -339,8 +346,6 @@ def packet(cfg,index,row,materials,*,replies=False,notes=False,source=None):
         material=ed.reading.notes.get(row['occurrence'],())
         if (ed.pins!=pins or inv.lineage(material)!=row['reading']):
             raise ValueError('interpretation_source_changed')
-        evidence['interpretations']=[dict(lane=n.kind,id=n.identifier,source=n.source,
-              basis=n.basis,chapter=n.chapter,revision=n.revision,signals=list(n.signals),
-              text=brain.scrub_sensitive_text(n.text)) for n in material]
+        evidence['interpretations']=inv.note_packet(material)
     inv.approved(cfg,pins)
     return evidence

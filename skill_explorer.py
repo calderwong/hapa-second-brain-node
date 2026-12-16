@@ -1,4 +1,6 @@
 """Offline owner UI for selecting exact turns. No transcript body is embedded."""
+from base64 import b64encode
+from hashlib import sha256
 import json
 from pathlib import Path
 import shlex
@@ -6,7 +8,24 @@ import sys
 
 import skill_inventory as inv
 import skill_paths as paths
+import skill_recall as recall
 import skill_rubric as rules
+
+
+def seals(row):
+    """One hash for the exact input, one for ordered text replies, one for displayed notes."""
+    def encoded(value):
+        return b64encode(bytes.fromhex(value)).decode('ascii') if value else None
+
+    responses=None
+    if row['paired']:
+        order=[[part['id'],source[2],part['phase'],part['model'],part.get('nativeTurn'),part.get('runRelation')]
+               for part,source in zip(recall.reply_layout(row),row['replyParts'])]
+        if len(order)!=row['replyCount']:
+            raise ValueError('different_reply_count')
+        raw=json.dumps([row['responseHash'],order],separators=(',',':'),ensure_ascii=False)
+        responses=sha256(raw.encode()).hexdigest()
+    return [encoded(row['bodyKey']),encoded(responses),encoded(row['reading'].get('displayDigest'))]
 
 
 def render(index,config):
@@ -37,7 +56,7 @@ def render(index,config):
                      r['replyPhases'].count('F'),r['replyPhases'].count('C'),r['aliases'],
                      run.get('turn'),child,run.get('archiveCount',r['replyCount'])-r['replyCount'],
                      [slots[r['previous'][0]],r['previous'][1]] if r.get('previous') else None,
-                     r.get('primary'),r.get('contextual'),r.get('actorChecks')])
+                     r.get('primary'),r.get('contextual'),r.get('actorChecks'),seals(r)])
     topics={k:{'topic':v['topic'],'area':v['area'] if k!='other' else None}
             for k,v in rules.SUBJECTS.items()}
     topics['none']=dict(topic='Subject not specified',area=None)

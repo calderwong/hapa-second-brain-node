@@ -79,6 +79,19 @@ def anchors_for(v,project_match):
     return acts,direct
 
 
+def note_packet(material):
+    """Visible interpretation data for both the reader and its offline verifier."""
+    return [dict(lane=n.kind,id=n.identifier,source=n.source,
+                 basis=n.basis,chapter=n.chapter,revision=n.revision,signals=list(n.signals),
+                 text=reading.brain.scrub_sensitive_text(n.text)) for n in material]
+
+
+def note_print(notes):
+    # Only these fields are rendered. Original interpretation pins remain separate.
+    return cs.digest(json.dumps([[v[k] for k in ('lane','basis','text','id','source','chapter','revision')]
+                      for v in note_packet(notes)],separators=(',',':'),ensure_ascii=False)) if notes else None
+
+
 def lineage(notes):
     groups=defaultdict(set)
     marks=defaultdict(set)
@@ -91,6 +104,7 @@ def lineage(notes):
             groups[n.kind].add(n.identifier)
     return dict(sources={k:sorted(v) for k,v in sorted(marks.items())},
                 signals=signs,groups={k:sorted(v) for k,v in sorted(groups.items())},
+                displayDigest=note_print(notes),
                 interpretation=src.key(sorted(n.pin() for n in notes)))
 
 

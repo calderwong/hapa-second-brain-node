@@ -66,7 +66,32 @@ def fixture():
     return json.loads(inv.compact(doc)),ed
 
 
+def explorer_fixture():
+    """One literal note covers untrusted markup and astral Unicode in the offline reader."""
+    import skill_readings
+    doc,_=fixture()
+    row=next(r for r in doc['rows'] if 'R2q.physics' in r['tags'])
+    row['reading']=inv.lineage([skill_readings.Note('sol','synthetic','prism',
+                                 '🌈 <style>not markup</style>',basis='linked')])
+    return doc
+
+
 class Inventory(TestCase):
+    def test_verified_finder_excludes_note_and_response_text(self):
+        import skill_explorer as explorer
+        doc=explorer_fixture()
+        html=explorer.render(doc,Path('synthetic.json'))
+        self.assertNotIn('not markup',html)
+        self.assertNotIn('A prism changes direction',html)
+        row=next(r for r in doc['rows'] if 'R2q.physics' in r['tags'])
+        self.assertTrue(all(explorer.seals(row)))
+        altered=deepcopy(row)
+        altered['replyPhases']='C'
+        self.assertNotEqual(explorer.seals(row),explorer.seals(altered))
+        altered=deepcopy(row)
+        altered['replyParts'][0][0]='different'
+        self.assertNotEqual(explorer.seals(row),explorer.seals(altered))
+
     def test_ids_link_exact_ordered_replies_only(self):
         doc,_=fixture()
         row=next(r for r in doc['rows'] if r['paired'])
