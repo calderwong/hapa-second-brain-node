@@ -14,7 +14,7 @@ import re
 import sqlite3
 
 import second_brain as brain
-from skill_sources import checksum, key
+from skill_sources import checksum, key, version_difference
 
 POINTER = re.compile(r'HTLN1/(reading:[0-9a-f]{32})/([TE])([0-9]{7})\Z')
 PLATFORMS = {'OpenAI': 'chatgpt', 'Codex': 'codex', 'Pi': 'pi', 'Hermes': 'hermes',
@@ -175,6 +175,8 @@ def bind(g, owner, items):
              where occurrence_id=json_extract(m.evidence_json,'$.occurrence_id')) end as sess
         from corpus_messages m where role='user' and attribution<>'injected_context'
         and source<>'Windsurf' order by m.row_id"""
+    for change in ('authored','reference','attachment','spacing','shorterPrefix','longerPrefix','other'):
+        counts['ledgerVersion.'+change]=0
     for source, tid, native, mid, proof, session in c.execute(fields):
         platform = PLATFORMS.get(source)
         if not platform:
@@ -206,6 +208,8 @@ def bind(g, owner, items):
                     revisions[mid] = body
             else:
                 counts['changedMessageVersions'] += 1
+                why=version_difference(v.request,body,attachment=platform=='chatgpt')
+                counts['ledgerVersion.'+why]+=1
     linked = {}
     for m, refs in matches.items():
         if len(refs) != 1:

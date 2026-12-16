@@ -183,6 +183,8 @@ def info(index,head):
     return dict(edition=index['edition'],through=index['through'],scopeAt=index['scopeAt'],
                 names=head['terms'],counts=index['report']['measured'],
                 reconciliation=index['report'].get('reconciliation'),
+                rejectedVersions={key:n for key,n in index['report'].get('labels',{}).items()
+                                  if key.startswith(('ledgerVersion.','observedVersion.'))},
                 linkage=index['report']['stages'],readings=index['report']['lanes'],
                 support=index['report']['support'],clocks=index['report']['clocks'],
                 harnessRoles=index['report']['agency'])

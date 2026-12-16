@@ -172,6 +172,19 @@ class NativeRunTests(TestCase):
         self.assertEqual(v.response,'✓')
         self.assertEqual(native.count_words(v.response),0)
 
+    def test_rejected_versions_explain_the_boundary_without_revising_source(self):
+        classify=source.version_difference
+        image='[User attached 2 images; image contents were not included]'
+        self.assertEqual(classify('look','look '+image,attachment=True),'attachment')
+        self.assertNotEqual(classify('look','look '+image),'attachment')
+        self.assertEqual(classify('look','look'),'authored')
+        self.assertEqual(classify('look here','look    here'),'spacing')
+        self.assertEqual(classify('look here','look h'),'shorterPrefix')
+        self.assertEqual(classify('look h','look here'),'longerPrefix')
+        self.assertEqual(classify('look here','look there'),'other')
+        self.assertEqual(classify('look here',image,attachment=True),'reference')
+        self.assertEqual(classify('','other'),'reference')
+
     def test_harness_attachment_is_not_written_activity(self):
         from skill_refresh import same_input
         label='[User attached 2 images; image contents were not included]'

@@ -72,6 +72,8 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
     if old and old.digest != digest:
         # A short connector excerpt cannot supersede the verified full input.
         counts[platform+'.differentInput'] += 1
+        why=src.version_difference(old.request,raw,attachment=origin.startswith('connector_interval'))
+        counts['observedVersion.'+platform+'.'+why]+=1
         return
     if old and platform=='codex':
         old.prompt_order = pair.user.line

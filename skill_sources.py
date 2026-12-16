@@ -37,6 +37,29 @@ def connector_text(text):
         text=text[:m.start()].rstrip()
 
 
+def version_difference(retained, incoming, *, attachment=False):
+    """Diagnose a rejected same-ID observation. Never authorizes a join."""
+    if not retained:
+        return 'reference'
+    authored=cs.authored_text(incoming)
+    if authored==retained:
+        return 'authored'
+    clear=connector_text(authored) if attachment else authored
+    if clear==retained:
+        return 'attachment'
+    left=' '.join(clear.split())
+    right=' '.join(retained.split())
+    if not left:
+        return 'reference'
+    if left==right:
+        return 'spacing'
+    if right.startswith(left):
+        return 'shorterPrefix'
+    if left.startswith(right):
+        return 'longerPrefix'
+    return 'other'
+
+
 def checksum(value):
     return cs.digest(cs.normalized(value))
 
