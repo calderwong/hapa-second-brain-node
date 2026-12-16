@@ -127,6 +127,25 @@ class Inventory(TestCase):
         self.assertEqual(p['channels']['codex']['conversations'],3)
         self.assertEqual(sum(b['inputWords'] for b in p['calendar']),p['measurements']['inputWords'])
 
+    def test_response_dates_are_separate_from_human_mentions(self):
+        doc,_=fixture()
+        seen=0
+        for row in doc['rows']:
+            if row['inputKind']=='text' and row['paired']:
+                row['replyProjects']=['optics','prism']
+                seen+=1
+        data=projection.export(doc)
+        p=data['projects']
+        self.assertEqual(p['prism']['inputs'],0)
+        self.assertEqual(p['prism']['responseOnly'],seen)
+        self.assertEqual(p['optics']['inputs'],2)
+        self.assertEqual(p['optics']['responseOnly'],seen-1)
+        self.assertEqual(p['prism']['responseUndated'],2)
+        self.assertEqual(p['prism']['responseFirst'],'2026-03-02')
+        self.assertEqual(p['prism']['responseLast'],'2026-03-02')
+        self.assertIsNone(p['prism']['first'])
+        self.assertEqual(p['prism']['links'],{})
+
     def test_closed_projection(self):
         doc,_=fixture()
         raw=inv.compact(projection.export(doc))

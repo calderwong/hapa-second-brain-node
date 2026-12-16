@@ -106,7 +106,9 @@ def project(pairs,others):
             family,_,_,topic=dec.parsed(t)
             if topic in SUBJECTS:
                 hits[topic+'.'+family]+=1
-    return dict(metrics(pairs,sparse=True),responseOnly=others,
+    reply=metrics(others,sparse=True)
+    return dict(metrics(pairs,sparse=True),responseOnly=reply['inputs'],
+                responseFirst=reply['first'],responseLast=reply['last'],responseUndated=reply['undated'],
                 months=dict(Counter(day(r['at'])[:7] if r['at'] else 'undated' for r in pairs)),
                 links=dict(sorted(hits.items())))
 
@@ -146,7 +148,7 @@ def export(index):
     subjects=defaultdict(list)
     areas=defaultdict(list)
     projects=defaultdict(list)
-    mentioned=Counter()
+    mentioned=defaultdict(list)
     counts=Counter()
     total=Counter()
     states=Counter()
@@ -185,7 +187,8 @@ def export(index):
             areas[area].append(row)
         for key in set(row['projects']):
             projects[key].append(row)
-        mentioned.update(set(row['replyProjects'])-set(row['projects']))
+        for key in set(row['replyProjects'])-set(row['projects']):
+            mentioned[key].append(row)
     if (projects.keys()|mentioned.keys())-set(index['catalog']):
         raise ValueError('uncatalogued_project')
     source={k:checked_value(report['measured'][k]) for k in MEASURE}
