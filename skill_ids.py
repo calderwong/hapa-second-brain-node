@@ -155,7 +155,7 @@ def locator(v):
                 agentCode=parts(v)[0], modelCode=parts(v)[1], harnessCode=HARNESSES[v.platform],
                 actor=v.actor_label, originalStamp=v.input_stamp, inputKind=v.input_kind,
                 at=instant(v).isoformat() if instant(v) else None,
-                nativeThread=v.native_thread, nativeInput=v.input_id, inputDigest=v.digest,
+                runWindow=v.run_window, nativeThread=v.native_thread, nativeInput=v.input_id, inputDigest=v.digest,
                 inputMessage=v.message, ownerTurn=v.owner_turn, sourceVersion=v.native_source,
                 sourceOrder=v.prompt_order, paired=v.paired, complete=v.complete,
                 replyDigest=v.reply_digest, replyMessages=list(v.base_refs),

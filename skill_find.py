@@ -201,7 +201,7 @@ def summary(row):
 
 def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side='any',near=None,
            project=None,agent=None,model=None,harness=None,since=None,until=None,source=None,
-           status=None,order='recent',thread=None, **facets):
+           status=None,order='recent',thread=None,run=None, **facets):
     if not 1<=limit<=100 or offset<0:
         raise ValueError('bad_window')
     if project and project not in index['catalog']:
@@ -221,6 +221,8 @@ def lookup(index, query=None, terms=None, *, offset=0,limit=25, match='all',side
         if ranking is not None and i not in ranking:
             continue
         if conversation and conversation!=r['conversation']:
+            continue
+        if run is not None and (not run or (r.get('runWindow') or {}).get('turn')!=run):
             continue
         if project and project not in r['projects']:
             continue

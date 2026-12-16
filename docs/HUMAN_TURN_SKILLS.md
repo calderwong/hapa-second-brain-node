@@ -10,6 +10,14 @@ Activities can overlap. Studying how a phenomenon works and asking for an explan
 
 The private **Turn finder** opens as an ordinary offline HTML file. Search by ID, activity, subject, project key, client or date. Follow a conversation in source order. The page contains identifiers and labels. Select **Retrieve the exact exchange** to copy a local command. The command writes one result file beside the index. Open it in the same pane to read the human input, individual replies and any requested interpretations. **Clear loaded text** closes that in-page reading. The source records and the local result remain with the owner.
 
+## Human inputs and agent runs
+
+A human input can start a run or change a run already in progress. In Codex each input keeps a separate sortable ID and the original native turn ID. Open the **Codex run** details to see the related inputs, or use `show` to find `nativeTurn` and `find --run` to select them together. A run ID alone can have several matches.
+
+For each input the source reader starts from the recorded response members ending at the next input. It checks the original run of each message. A direct reply belongs to that same run. A follow-up qualifies when the source explicitly points to that run as its root. Separate runs that merely came later stay in the source with their original positions. They contribute no model code, activity context, response words or reply matches here. When only later runs appear the status is `later-run-only`. Older records without run markers keep their ordered source membership with an interval label. No markers are invented.
+
+The private crosswalk retains native ordinals, grouped run boundaries, membership digests and the original owner links. Reopening an exchange verifies the source against the full recorded order before it returns the selected messages. The visible result labels explicitly linked follow-ups. No raw text enters the small reusable run receipts. The first read of an archive may take longer.
+
 ## ID key
 
 Example from the synthetic fixture
@@ -43,6 +51,7 @@ python3 -B second_brain.py skill-turns --config "$CFG" find --code R3 --since 20
 python3 -B second_brain.py skill-turns --config "$CFG" find --near "$ID"
 python3 -B second_brain.py skill-turns --config "$CFG" find --thread "$ID" --limit 25
 python3 -B second_brain.py skill-turns --config "$CFG" show "$ID"
+python3 -B second_brain.py skill-turns --config "$CFG" find --run "$CODEX_RUN" --order earliest
 python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" --out human.private.json
 python3 -B second_brain.py skill-turns --config "$CFG" read "$ID" --replies --notes --out exchange.private.json
 ```

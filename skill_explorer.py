@@ -19,12 +19,20 @@ def render(index,config):
     for r in index['rows']:
         # Compact, anonymous conversation ordinals are for navigation, never stable IDs.
         seq=convo.setdefault(r['conversation'],len(convo))
+        run=r.get('runWindow') or {}
+        child=0
+        start=0
+        for end,_,_,kind in run.get('groups',()):
+            if kind=='child' and r['paired']:
+                child+=end-start
+            start=end
         body.append([r['id'],seq,r['position'],r['conversationLength'],r['tags'],
                      r['ownerReplyState'],r['replyCount'],r['words'],r['replyWords'],
                      sorted(r['reading']['sources']),r['timeBasis'],r['agentBasis'],
                      [a['support'] for a in r['attribution']],[project_slot[k] for k in r['projects']],
                      r['inputKind'],len((r.get('matches') or {}).get('cards') or ()),
-                     r['replyPhases'].count('F'),r['replyPhases'].count('C'),r['aliases']])
+                     r['replyPhases'].count('F'),r['replyPhases'].count('C'),r['aliases'],
+                     run.get('turn'),child,run.get('archiveCount',r['replyCount'])-r['replyCount']])
     topics={k:{'topic':v['topic'],'area':v['area'] if k!='other' else None}
             for k,v in rules.SUBJECTS.items()}
     topics['none']=dict(topic='Subject not specified',area=None)

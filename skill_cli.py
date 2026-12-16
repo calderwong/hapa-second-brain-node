@@ -204,7 +204,8 @@ def dispatch(args):
         keys=('revision','occurrence','timeBasis','agentBasis','harnessCode','modelCode','agentCode',
               'aliases','reading','matches','primary','contextual','attribution','inputKind',
               'alignment','complete','sourceLabels','ownerReview','reportedByAssistant','replyProjects')
-        return dict(find.summary(row),**{k:row[k] for k in keys},edition=index['edition'])
+        return dict(find.summary(row),**{k:row[k] for k in keys},edition=index['edition'],
+                    nativeTurn=(row.get('runWindow') or {}).get('turn'))
     if args.operation=='review':
         with publishing(cfg):
             return review(cfg,index,args.id,revision=args.revision,tags=args.tag,reason=args.reason,
@@ -263,6 +264,7 @@ def register(parent):
     search=sub.add_parser('find',help='Filter one tag at a time, search words or retrieve related IDs')
     for name in ('query','project','harness','agent','model','source','status','thread','near','since','until'):
         search.add_argument('--'+name)
+    search.add_argument('--run',help='Exact native Codex run ID. One run can have multiple human inputs.')
     search.add_argument('--family',choices=rules.TRACK)
     search.add_argument('--code',choices=rules.CODES)
     search.add_argument('--role',choices=rules.ROLES.values())

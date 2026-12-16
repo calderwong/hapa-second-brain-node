@@ -15,6 +15,7 @@ import skill_find as search
 import skill_inventory as inv
 import skill_readings as sr
 import skill_refresh as fresh
+import skill_runs as runs
 import skill_scaffold as sc
 import skill_sources as src
 
@@ -27,6 +28,16 @@ def response(row, joined):
         raise ValueError('response_revision_changed')
     start=0
     messages=[]
+    run=row.get('runWindow')
+    members=[]
+    if run:
+        start_index=0
+        for end,native,_,kind in run['groups']:
+            if kind in ('same','child','interval'):
+                members.extend([(native,kind)]*(end-start_index))
+            start_index=end
+        if len(members)!=row['replyCount']:
+            raise ValueError('different_selected_run_size')
     for i,(ref,expected,n) in enumerate(row['replyParts']):
         if i:
             if joined[start:start+1]!='\n':
@@ -40,6 +51,8 @@ def response(row, joined):
                              phase={'C':'commentary','F':'final_answer','U':None}[phase],
                              model=row['models'][i] if i<len(row['models']) else None,
                              text=body))
+        if run:
+            messages[-1].update(nativeTurn=members[i][0],runRelation=members[i][1])
         start+=n
     if start!=len(joined) or not messages:
         raise ValueError('unexpected_response_tail')
@@ -89,8 +102,8 @@ def owner(db,g,row,want_reply):
         members=[k for k in ordered if k in observed]
         if members!=row['replyMessages']:
             raise ValueError('different_visible_reply_order')
-        joined='\n'.join(observed[k] for k in members)
-        if cs.digest(joined)==row['responseHash']:
+        joined=runs.select(row,[observed[k] for k in members])
+        if joined is not None and cs.digest(joined)==row['responseHash']:
             answer=joined
     return text,answer
 
@@ -191,8 +204,8 @@ def restore(row,pair,text,answer,replies):
         text=observed
     if replies and row['paired'] and answer is None:
         refs=[list(x) for x in link.source_refs(pair,row['harness'])]
-        joined='\n'.join(brain.scrub_sensitive_text(m.body) for m in pair.replies)
-        if refs==[list(x) for x in row['nativeReplies']] and cs.digest(joined)==row['responseHash']:
+        joined=runs.select(row,[brain.scrub_sensitive_text(m.body) for m in pair.replies])
+        if joined is not None and refs==[list(x) for x in row['nativeReplies']] and cs.digest(joined)==row['responseHash']:
             answer=joined
     return text,answer
 
@@ -263,6 +276,8 @@ def resolve(cfg, index, row, *, replies=False, notes=False, source=None):
                   harnessCode=row['harnessCode'],interval=row['interval'],parent=row['parent'],
                   conversation=row['conversation'],position=row['position'],inputKind=row['inputKind'],
                   occurrence=row['occurrence'],revision=row['revision'],nativeThread=row['nativeThread'],
+                  nativeTurn=(row.get('runWindow') or {}).get('turn'),
+                  runWindow=row.get('runWindow'),
                   nativeMessage=row['nativeInput'],ownerMessage=row['inputMessage'],ownerTurn=row['ownerTurn'],
                   originalKey=row['rawKey'],tags=row['tags'],source=row['alignment'],
                   user=dict(role='user',text=text),replyStatus=row['ownerReplyState'],

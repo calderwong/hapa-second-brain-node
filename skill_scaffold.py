@@ -60,16 +60,19 @@ def load(cfg, *, summaries=True, aligned=False):
         stats, items = source.collect(db)
         source.load_answers(db, items)
         links, counts = reading.bind(g,db,items)
-        collector, dirs = None, []
+        collector, dirs, runs = None, [], None
         if aligned:
             from skill_alignment import Collector, supplements
+            from skill_runs import History
+            runs=History(cfg["target"])
             collector = Collector(db)
             dirs = supplements(cfg)
         fresh.sessions(items, cfg['home'], cfg['receipts'], cfg['decoder'], scope,
-                       counts, started+3600, collector=collector)
+                       counts, started+3600, collector=collector, history=runs)
         fresh.sources(items, cfg['library'], cfg.get('inbox'), counts, collector=collector,extra=dirs)
         if collector:
             collector.finish(db, items, counts)
+            runs.apply(items,counts)
             # Link new inputs on the same terms as the baseline. Keep earlier
             # link diagnostics but never add two overlapping totals.
             links, latest = reading.bind(g,db,items)

@@ -31,7 +31,14 @@ KINDS=('luna','ornith','sol','sol61','chapter','volume')
 def reference_items(db, ed):
     """Exact authored-input joins only. An inferred link is a lead, never causal proof."""
     out=defaultdict(lambda:dict(cards=[],wisdom=[],learning=0,results=0,examples=0))
-    links={v.turn:v for v in ed.items.values() if v.turn and v.paired and v.message}
+    links={}
+    for v in ed.items.values():
+        tid=v.owner_turn or v.turn
+        if not tid or not v.message:
+            continue
+        if tid in links:
+            raise ValueError('ambiguous_owner_turn')
+        links[tid]=v
     for tid,mid,body in db.execute("""select t.turn_id,t.user_message_id,m.content_text
                          from ai_chat_turns t join ai_chat_messages m on m.message_id=t.user_message_id
                          where m.role='user' and t.platform=m.platform and t.thread_id=m.thread_id"""):
@@ -146,7 +153,7 @@ def methods():
     base=Path(__file__).resolve().parent
     files=('skill_sources.py','skill_readings.py','skill_alignment.py','skill_study.py','skill_actions.py',
            'skill_grammar.py','skill_decisions.py','skill_ids.py','skill_mine.py','skill_refresh.py',
-           'skill_topics.json','skill_scaffold.py','skill_judge.py','skill_rubric.py','skill_inventory.py',
+           'skill_topics.json','skill_runs.py','skill_scaffold.py','skill_judge.py','skill_rubric.py','skill_inventory.py',
            'contribution_metrics.py','contribution_sources.py','contribution_report.py')
     return dict(first=study.first.version(),context=study.context_version(),decisions=rules.SCHEMA,
                 implementation={f:reading.file_pin(base/f) for f in files})
@@ -200,6 +207,12 @@ def validate(doc):
                 raise ValueError('ambiguous_label')
             labels.add(label)
         study.first.verify_row(row)
+        trace=row.get('runWindow')
+        if trace:
+            import skill_runs
+            n=len(skill_runs.positions(trace,trace['archiveCount']))
+            if row['harness']!='codex' or row['paired'] and n!=row['replyCount']:
+                raise ValueError('inconsistent_turn_relationship')
         if (len(row['tags'])!=len(row['attribution']) or
                 bool(row['paired'])!=bool(row['replyCount']) or
                 len(row['replyPhases'])!=row['replyCount'] or

@@ -82,7 +82,15 @@ def _refresh_item(items, platform, tid, native, pair, revision, origin, counts, 
             if old.source == 'unresolved':
                 old.accept(raw, 'reconciled')
             return
-        if not (priority and has_words and old.origin.startswith('connector_interval')
+        extended=False
+        if (platform=='codex' and origin=='codex_archive' and old.response and old.reply_parts
+                and len(refs)>len(old.reply_parts)):
+            # Require a strict ordered extension. A later run will still be
+            # separated by its native markers before use as context.
+            from skill_runs import lines
+            prefix=[brain.scrub_sensitive_text(m.body) for m in pair.replies[:len(old.reply_parts)]]
+            extended=lines(old)==prefix
+        if not extended and not (priority and has_words and old.origin.startswith('connector_interval')
                 and origin == 'connector_interval' and old.response and
                 cs.normalized(reply).startswith(cs.normalized(old.response))):
             counts[platform+'.differentReply'] += 1
@@ -127,7 +135,7 @@ def _verified_file(home, entry):
     return p
 
 
-def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpoint=None, collector=None):
+def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpoint=None, collector=None, history=None):
     prior = json.loads((receipts/'scope.json').read_bytes())
     old = {x['key']: x for x in prior['rows']}
     current = {key: (origin, path) for key, origin, path in cs.registered_files(home)}
@@ -149,17 +157,27 @@ def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpo
         if current.get(tid) != (origin, path):
             raise ValueError('source_locator_changed')
         changed = e != old.get(tid)
-        if not changed and tid not in needed:
+        previous=None
+        if not changed:
+            previous = json.loads((receipts/(cs.digest(tid)+'.json')).read_bytes())
+            if previous['item'] != e:
+                raise ValueError('changed_session_receipt')
+        native_only=not changed and tid not in needed
+        if native_only:
             counts['sessionsUnchanged'] += 1
-            continue
+            if not history or history.restore(tid,e,previous['counts']['digest']):
+                continue
         if time.monotonic()+280 >= deadline:
             raise TimeoutError('insufficient_archive_lease')
         seen = Counter()
         stream = cs.source_events(path, decoder, e['size'], time.monotonic()+275, seen)
+        if history:
+            from skill_runs import Markers
+            markers=Markers()
+            stream=markers.watch(stream)
         pairs = cs.codex_pairs(stream, origin, seen)
         if not changed:
-            receipt = json.loads((receipts/(cs.digest(tid)+'.json')).read_bytes())
-            if receipt['item'] != e or seen['digest'] != receipt['counts']['digest']:
+            if seen['digest'] != previous['counts']['digest']:
                 raise ValueError('session_prefix_changed')
         elif tid in old:
             # Require all retained native input identities and fingerprints
@@ -173,6 +191,10 @@ def sessions(items, home, receipts, decoder, manifest, counts, deadline, checkpo
                 prior_inputs.pop(n, None)
             if prior_inputs:
                 raise ValueError('session_occurrences_missing')
+        if history:
+            history.add(tid,e,seen['digest'],markers,pairs,cache=native_only)
+        if native_only:
+            continue
         counts['changedSessions' if changed else 'answerSources'] += 1
         for pair in pairs:
             if pair.user.body.lstrip().startswith('<external_codex_apps_writing_block_edits'):
