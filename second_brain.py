@@ -28362,7 +28362,7 @@ def overwind_lineage_candidates_payload(q="", types=None, limit=20, transport="a
         payload = overwind_cli_json(args, timeout=20)
         payload["client"] = {"transport": "cli", "root": str(OVERWIND_ROOT)}
         if not payload.get("ok"):
-            attempts.append(payload)
+            attempts.append(dict(payload))
             payload["attempts"] = attempts
         return payload
     return {
@@ -28409,7 +28409,7 @@ def overwind_lineage_candidates_batch_payload(requests, types=None, limit=5, tra
             payload = overwind_cli_json(args, timeout=90)
         payload["client"] = {"transport": "cli", "root": str(OVERWIND_ROOT)}
         if not payload.get("ok"):
-            attempts.append(payload)
+            attempts.append(dict(payload))
             payload["attempts"] = attempts
         return payload
     return {
@@ -28460,7 +28460,7 @@ def overwind_content_candidates_payload(q="", types=None, source_systems=None, l
         payload = overwind_cli_json(args, timeout=30)
         payload["client"] = {"transport": "cli", "root": str(OVERWIND_ROOT)}
         if not payload.get("ok"):
-            attempts.append(payload)
+            attempts.append(dict(payload))
             payload["attempts"] = attempts
         return payload
     return {
@@ -28519,7 +28519,7 @@ def overwind_content_candidates_batch_payload(requests, types=None, source_syste
             payload = overwind_cli_json(args, timeout=120)
         payload["client"] = {"transport": "cli", "root": str(OVERWIND_ROOT)}
         if not payload.get("ok"):
-            attempts.append(payload)
+            attempts.append(dict(payload))
             payload["attempts"] = attempts
         return payload
     return {
