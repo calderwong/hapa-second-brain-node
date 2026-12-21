@@ -11523,22 +11523,34 @@ def hapa_turn_card_prompt(thread_title, platform, model_slug, turn_type, topics,
     )
 
 
-def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
+def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs, *, archive_binding=None):
+    # The graph reader already chose an ordered path and locked IDs. A reply's
+    # send time, completion and human consumption are separate observations.
+    bound = archive_binding is not None
+    if bound and (thread["platform"] != "chatgpt" or any(
+            m["role"] != "assistant" or m["thread_id"] != thread["thread_id"]
+            or not m.get("content_text", "").strip() for m in response_msgs)
+            or user_msg["thread_id"] != thread["thread_id"]):
+        raise ValueError("invalid_archive_membership")
     assistant_msgs = [msg for msg in response_msgs if msg.get("role") == "assistant" and msg.get("content_text")]
     all_response_ids = [msg["message_id"] for msg in response_msgs]
     primary_assistant = assistant_msgs[0] if assistant_msgs else (response_msgs[0] if response_msgs else None)
-    if not primary_assistant:
+    if not primary_assistant and not bound:
         return None
+    if bound and not primary_assistant:
+        primary_assistant = {"message_id": None}
     assistant_text = norm_space("\n\n".join(msg.get("content_text") or "" for msg in assistant_msgs))
     if not assistant_text:
         assistant_text = norm_space("\n\n".join(msg.get("content_text") or "" for msg in response_msgs))
-    if not norm_space(user_msg.get("content_text")) or not assistant_text:
+    if bound:
+        assistant_text = "\n".join(msg["content_text"] for msg in assistant_msgs)
+    elif not norm_space(user_msg.get("content_text")) or not assistant_text:
         return None
-    turn_id = stable_id("ai_turn", thread["platform"], thread["thread_id"], user_msg["message_id"], primary_assistant["message_id"], turn_index)
+    turn_id = archive_binding["turn_id"] if bound else stable_id("ai_turn", thread["platform"], thread["thread_id"], user_msg["message_id"], primary_assistant["message_id"], turn_index)
     summary = compact_summary(assistant_text, 64)
     objective = turn_objective(user_msg.get("content_text"))
     analysis = analyze_ai_turn(thread.get("title"), user_msg.get("content_text"), assistant_text, primary_assistant.get("model_slug"))
-    model_slug = primary_assistant.get("model_slug") or thread.get("model_display") or ""
+    model_slug = primary_assistant.get("model_slug") or ("" if bound else thread.get("model_display") or "")
     card_title = f"{analysis['turn_type'].replace('_', ' ').title()}: {compact_excerpt(objective, 10)}"
     prompt = hapa_turn_card_prompt(
         thread.get("title"),
@@ -11550,7 +11562,7 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
         user_msg.get("content_text"),
         summary,
     )
-    now = now_iso()
+    now = archive_binding["at"] if bound else now_iso()
     full_ref = primary_assistant.get("source_link") or thread.get("source_link")
     con.execute(
         """
@@ -11563,6 +11575,7 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
            relationship_signal, hapa_relevance_score, metadata_json, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(turn_id) DO UPDATE SET
+          thread_id=excluded.thread_id,
           turn_index=excluded.turn_index,
           user_message_id=excluded.user_message_id,
           assistant_message_id=excluded.assistant_message_id,
@@ -11599,7 +11612,7 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
             primary_assistant["message_id"],
             json.dumps(all_response_ids, ensure_ascii=False),
             user_msg.get("created_at_source"),
-            primary_assistant.get("created_at_source"),
+            archive_binding.get("completed") if bound else primary_assistant.get("created_at_source"),
             user_msg.get("content_text"),
             assistant_text,
             summary,
@@ -11618,7 +11631,8 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
             analysis["skill_signal"],
             analysis["relationship_signal"],
             analysis["hapa_relevance_score"],
-            json.dumps({"response_message_count": len(response_msgs), "source_path": thread.get("source_path")}, ensure_ascii=False),
+            json.dumps({"response_message_count": len(response_msgs), "source_path": thread.get("source_path"),
+                        **({"archive": archive_binding} if bound else {})}, ensure_ascii=False),
             now,
             now,
         ),
@@ -11626,7 +11640,7 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
     turn_message_ids = [user_msg["message_id"], *all_response_ids]
     placeholders = ",".join("?" for _ in turn_message_ids)
     con.execute(f"UPDATE ai_chat_assets SET turn_id=?, updated_at=? WHERE message_id IN ({placeholders})", (turn_id, now, *turn_message_ids))
-    card_id = stable_id("hapa_turn_card", turn_id)
+    card_id = archive_binding["card_id"] if bound else stable_id("hapa_turn_card", turn_id)
     tags = [thread["platform"], analysis["turn_type"], model_slug] + analysis["topic_labels"][:6]
     con.execute(
         """
@@ -11637,6 +11651,7 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
         ON CONFLICT(card_id) DO UPDATE SET
           title=excluded.title,
           card_type=excluded.card_type,
+          card_order=excluded.card_order,
           image_prompt=excluded.image_prompt,
           prompt_style=excluded.prompt_style,
           tags_json=excluded.tags_json,
@@ -11659,6 +11674,10 @@ def upsert_ai_turn_and_card(con, thread, turn_index, user_msg, response_msgs):
             now,
         ),
     )
+    if bound:
+        # Credit and participation evidence live in the versioned submission
+        # and reply ledger. This path never infers that a human read the answer.
+        return turn_id
     core = ensure_core_actors(con)
     model_actor = platform_actor(con, thread["platform"])
     add_information_attribution(con, "ai_turn", turn_id, core["calder"], "information_created", "user_prompt_created", "ai_chat_history", 0.92, user_msg.get("content_text"), {"platform": thread["platform"]})
