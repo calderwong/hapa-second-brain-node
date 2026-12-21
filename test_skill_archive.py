@@ -68,3 +68,28 @@ class TestArchiveContinuity(unittest.TestCase):
             self.assertEqual(build.edition_id(folder,'basis'),key)
             with self.assertRaisesRegex(ValueError,'changed_input_for_issued'):
                 build.edition_id(folder,'changed')
+
+    def test_exact_terminal_set_and_roles(self):
+        import chatgpt_lineage as lineage
+        anchor=dict(revision_ref='rev',occurrence='input',hapa_turn_id='original')
+        m=dict(anchor,eligible=True,branch_ref='root',reference_only=False)
+        t=dict(anchor,state='mined',reason=None,labelCount=1)
+        r=dict(anchor,branch_ref='root',claims=[{'role':'q'}])
+        lineage.terminal_reconcile([m],[t],[r])
+        for extra in ([],[dict(t,revision_ref='extra')],[t,t]):
+            with self.assertRaises(ValueError):
+                lineage.terminal_reconcile([m],extra,[r])
+        with self.assertRaises(ValueError):
+            lineage.terminal_reconcile([m],[t],[dict(r,branch_ref='other')])
+        with self.assertRaises(ValueError):
+            lineage.terminal_reconcile([dict(m,reference_only=True)],[t],[r])
+
+    def test_source_interval_is_on_the_original_input(self):
+        import chatgpt_lineage as lineage
+        row=dict(statements=[dict(start=1,end=6)])
+        result=lineage.input_span(row,dict(clause=['question',2,5],unit=[1,6]),'abcdef')
+        self.assertEqual((result['fromChar'],result['toChar'],result['basis']),(2,5,'clause'))
+        with self.assertRaises(ValueError):
+            lineage.input_span(row,dict(unit=[0,6]),'abcdef')
+        with self.assertRaises(ValueError):
+            lineage.input_span(row,dict(clause=['question',2,9]),'abcdef')

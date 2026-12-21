@@ -267,6 +267,11 @@ def review(cfg,index,label,*,revision,tags,reason,reviewer,head=None,append=Fals
 def dispatch(args):
     config=args.config.resolve(strict=True)
     cfg=sc.configuration(config)
+    if args.operation=='archive':
+        import chatgpt_inputs
+        ready(cfg)
+        return chatgpt_inputs.search(cfg,ref=args.ref,query=args.query,field=args.field,cohort=args.cohort,
+                                     conversation=args.conversation,offset=args.offset,limit=args.limit)
     if args.operation=='coverage':
         return coverage(cfg)
     if args.operation=='build':
@@ -342,6 +347,8 @@ def register(parent):
     p=parent.add_parser('skill-turns',help='Find personal activity and open its exact original context locally.')
     p.add_argument('--config',required=True,type=Path,help='Owner-only edition manifest outside Git')
     sub=p.add_subparsers(dest='operation',required=True)
+    import chatgpt_inputs
+    chatgpt_inputs.register(sub)
     sub.add_parser('coverage',help='Reconcile source, reading and role coverage before build. No model runs.')
     sub.add_parser('build',help='Compile after the human, contextual and role reads are complete')
     sub.add_parser('info',help='Summarize dates, sources and denominators')
