@@ -16758,90 +16758,10 @@ def refresh_turn_skill_fts(con):
     return {"turn_skill_fts": len(rows)}
 
 
-def refresh_turn_skill_examples(con, max_skills_per_turn=2):
-    ensure_schema(con)
-    started = time.time()
-    if con.execute("SELECT COUNT(*) FROM skill_inventory").fetchone()[0] == 0:
-        refresh_knowledge_skill_profile(con)
-    if con.execute("SELECT COUNT(*) FROM hapa_node_skills").fetchone()[0] == 0:
-        refresh_hapa_node_skills(con)
-    if con.execute("SELECT COUNT(*) FROM agent_profiles").fetchone()[0] == 0:
-        refresh_agent_harness_registry(con)
-
-    con.executescript(
-        """
-        DELETE FROM turn_skill_fts;
-        DELETE FROM turn_skill_links;
-        DELETE FROM turn_skill_examples;
-        DELETE FROM turn_skill_clusters;
-        DELETE FROM information_derivations
-          WHERE relation_type IN ('turn_examples_grouped_into_skill','turn_skill_example_for_cluster','turn_card_example_for_cluster');
-        DELETE FROM edges WHERE source_system='derived_turn_skill_examples';
-        """
-    )
-    now_value = now_iso()
-    core = ensure_core_actors(con)
-    actor_id = core.get("agents") or core.get("second_brain")
-
-    skills_by_turn = defaultdict(list)
-    for row in con.execute(
-        """
-        SELECT e.skill_id, e.label, s.skill_family, e.weight, e.evidence_text, e.metadata_json
-        FROM skill_evidence e
-        JOIN skill_inventory s ON s.skill_id=e.skill_id
-        WHERE e.source_system='ai_chat_turns'
-        ORDER BY e.weight DESC
-        """
-    ).fetchall():
-        metadata = json_loads(row["metadata_json"], {})
-        turn_id = metadata.get("turn_id") if isinstance(metadata, dict) else None
-        if not turn_id:
-            continue
-        skills_by_turn[turn_id].append(
-            {
-                "skill_id": row["skill_id"],
-                "label": row["label"],
-                "skill_family": row["skill_family"],
-                "weight": float(row["weight"] or 0),
-                "evidence_text": row["evidence_text"],
-                "matched_terms": metadata.get("matched_terms") or [],
-            }
-        )
-    for turn_id in list(skills_by_turn):
-        deduped = []
-        seen = set()
-        for item in sorted(skills_by_turn[turn_id], key=lambda skill: skill["weight"], reverse=True):
-            if item["skill_id"] in seen:
-                continue
-            seen.add(item["skill_id"])
-            deduped.append(item)
-        skills_by_turn[turn_id] = deduped
-
-    cards_by_turn = {}
-    for row in con.execute(
-        """
-        SELECT *
-        FROM hapa_turn_cards
-        ORDER BY turn_id, card_order, created_at
-        """
-    ).fetchall():
-        cards_by_turn.setdefault(row["turn_id"], dict(row))
-
-    turns = [
-        dict(row)
-        for row in con.execute(
-            """
-            SELECT t.*, th.title AS thread_title, th.model_display AS thread_model_display,
-                   th.source_path, th.source_link, th.message_count AS thread_message_count
-            FROM ai_chat_turns t
-            JOIN ai_chat_threads th ON th.thread_id=t.thread_id
-            ORDER BY t.turn_started_at, t.thread_id, t.turn_index
-            """
-        ).fetchall()
-    ]
-
-    clusters = {}
-    examples_by_cluster = defaultdict(list)
+def compile_turn_skill_examples(con, turns, cards_by_turn, skills_by_turn, max_skills_per_turn,
+                                now_value, *, assign=stable_id, retained=None):
+    """Compute example groups before writing. Preserve supplied membership from other sources."""
+    clusters, examples_by_cluster = retained if retained is not None else ({}, defaultdict(list))
     counts = Counter(turns_scanned=len(turns), turns_with_skill_evidence=len(skills_by_turn))
     for turn in turns:
         turn_id = turn["turn_id"]
@@ -16867,7 +16787,7 @@ def refresh_turn_skill_examples(con, max_skills_per_turn=2):
             source_skill_id = skill.get("skill_id") or None
             skill_label = skill.get("label") or "General AI Collaboration"
             skill_family = skill.get("skill_family") or "ai_collaboration"
-            cluster_id = stable_id("turn_skill", source_skill_id or normalize(skill_label), action)
+            cluster_id = assign("turn_skill", source_skill_id or normalize(skill_label), action)
             bucket = clusters.setdefault(
                 cluster_id,
                 {
@@ -17039,7 +16959,7 @@ def refresh_turn_skill_examples(con, max_skills_per_turn=2):
             )
             example_rows.append(
                 (
-                    stable_id("turn_skill_example", cluster_id, example["turn_id"]),
+                    assign("turn_skill_example", cluster_id, example["turn_id"]),
                     cluster_id,
                     example["turn_id"],
                     example.get("card_id"),
@@ -17071,6 +16991,93 @@ def refresh_turn_skill_examples(con, max_skills_per_turn=2):
                 )
             )
 
+    return cluster_rows, example_rows, top_link_specs, counts
+
+
+def refresh_turn_skill_examples(con, max_skills_per_turn=2):
+    ensure_schema(con)
+    started = time.time()
+    if con.execute("SELECT COUNT(*) FROM skill_inventory").fetchone()[0] == 0:
+        refresh_knowledge_skill_profile(con)
+    if con.execute("SELECT COUNT(*) FROM hapa_node_skills").fetchone()[0] == 0:
+        refresh_hapa_node_skills(con)
+    if con.execute("SELECT COUNT(*) FROM agent_profiles").fetchone()[0] == 0:
+        refresh_agent_harness_registry(con)
+
+    con.executescript(
+        """
+        DELETE FROM turn_skill_fts;
+        DELETE FROM turn_skill_links;
+        DELETE FROM turn_skill_examples;
+        DELETE FROM turn_skill_clusters;
+        DELETE FROM information_derivations
+          WHERE relation_type IN ('turn_examples_grouped_into_skill','turn_skill_example_for_cluster','turn_card_example_for_cluster');
+        DELETE FROM edges WHERE source_system='derived_turn_skill_examples';
+        """
+    )
+    now_value = now_iso()
+    core = ensure_core_actors(con)
+    actor_id = core.get("agents") or core.get("second_brain")
+
+    skills_by_turn = defaultdict(list)
+    for row in con.execute(
+        """
+        SELECT e.skill_id, e.label, s.skill_family, e.weight, e.evidence_text, e.metadata_json
+        FROM skill_evidence e
+        JOIN skill_inventory s ON s.skill_id=e.skill_id
+        WHERE e.source_system='ai_chat_turns'
+        ORDER BY e.weight DESC
+        """
+    ).fetchall():
+        metadata = json_loads(row["metadata_json"], {})
+        turn_id = metadata.get("turn_id") if isinstance(metadata, dict) else None
+        if not turn_id:
+            continue
+        skills_by_turn[turn_id].append(
+            {
+                "skill_id": row["skill_id"],
+                "label": row["label"],
+                "skill_family": row["skill_family"],
+                "weight": float(row["weight"] or 0),
+                "evidence_text": row["evidence_text"],
+                "matched_terms": metadata.get("matched_terms") or [],
+            }
+        )
+    for turn_id in list(skills_by_turn):
+        deduped = []
+        seen = set()
+        for item in sorted(skills_by_turn[turn_id], key=lambda skill: skill["weight"], reverse=True):
+            if item["skill_id"] in seen:
+                continue
+            seen.add(item["skill_id"])
+            deduped.append(item)
+        skills_by_turn[turn_id] = deduped
+
+    cards_by_turn = {}
+    for row in con.execute(
+        """
+        SELECT *
+        FROM hapa_turn_cards
+        ORDER BY turn_id, card_order, created_at
+        """
+    ).fetchall():
+        cards_by_turn.setdefault(row["turn_id"], dict(row))
+
+    turns = [
+        dict(row)
+        for row in con.execute(
+            """
+            SELECT t.*, th.title AS thread_title, th.model_display AS thread_model_display,
+                   th.source_path, th.source_link, th.message_count AS thread_message_count
+            FROM ai_chat_turns t
+            JOIN ai_chat_threads th ON th.thread_id=t.thread_id
+            ORDER BY t.turn_started_at, t.thread_id, t.turn_index
+            """
+        ).fetchall()
+    ]
+
+    cluster_rows, example_rows, top_link_specs, counts = compile_turn_skill_examples(
+        con, turns, cards_by_turn, skills_by_turn, max_skills_per_turn, now_value)
     con.executemany(
         """
         INSERT OR REPLACE INTO turn_skill_clusters
@@ -17817,6 +17824,96 @@ def profile_base_weight(row):
     return source_confidence * medium_boost * source_boost * (1.0 + min(1.8, math.log1p(exposure_count) * 0.16))
 
 
+def mine_turn_skill_evidence(turn_cursor, record_skill):
+    """Owner rules shared by full and provider-scoped refreshes."""
+    turn_skill_seen = set()
+    for turn_value in turn_cursor:
+        turn = dict(turn_value)
+        turn_id = turn.get("turn_id")
+        hinted_labels = set(TURN_TYPE_SKILL_HINTS.get(turn.get("turn_type") or "", []))
+        evidence_text = norm_space(
+            " ".join(
+                [
+                    turn.get("objective") or "",
+                    turn.get("skill_signal") or "",
+                    turn.get("reusable_insight") or "",
+                    turn.get("model_response_summary") or "",
+                ]
+            )
+        )
+        text_norm = normalize(
+            " ".join(
+                [
+                    turn.get("objective") or "",
+                    turn.get("turn_type") or "",
+                    turn.get("user_text") or "",
+                    turn.get("model_response_summary") or "",
+                    turn.get("reusable_insight") or "",
+                    turn.get("skill_signal") or "",
+                    turn.get("thread_title") or "",
+                    turn.get("platform") or "",
+                    turn.get("model_slug") or "",
+                ]
+            )
+        )
+        if not text_norm:
+            continue
+        turn_row = {
+            "item_id": None,
+            "title": turn.get("objective") or turn.get("thread_title") or turn_id,
+            "source_system": "ai_chat_turns",
+            "medium": "turn",
+            "kind": turn.get("turn_type") or "ai_turn",
+            "exposure_count": 1,
+            "source_confidence": 0.88,
+            "metadata_json": json.dumps(
+                {
+                    "path": f"/api/turns/{quote(turn_id)}",
+                    "turn_id": turn_id,
+                    "thread_id": turn.get("thread_id"),
+                    "thread_title": turn.get("thread_title"),
+                    "platform": turn.get("platform"),
+                    "model_slug": turn.get("model_slug"),
+                    "turn_index": turn.get("turn_index"),
+                },
+                ensure_ascii=False,
+            ),
+        }
+        candidate_skill_rules = candidate_rules_for_norm_text(text_norm, SKILL_RULES, SKILL_RULE_TOKENS)
+        for label in hinted_labels:
+            rule = SKILL_RULES_BY_LABEL.get(label)
+            if rule and rule not in candidate_skill_rules:
+                candidate_skill_rules.append(rule)
+        for rule in candidate_skill_rules:
+            skill_id = stable_id("skill", normalize(rule["label"]))
+            if (skill_id, turn_id) in turn_skill_seen:
+                continue
+            hits = profile_rule_matches(text_norm, rule["needles"])
+            hinted = rule["label"] in hinted_labels
+            if not hits and not hinted:
+                continue
+            turn_skill_seen.add((skill_id, turn_id))
+            relevance = float(turn.get("hapa_relevance_score") or 0)
+            weight = 0.95 + relevance * 1.25 + min(0.85, len(hits) * 0.09) + (0.42 if hinted else 0.0)
+            record_skill(
+                rule,
+                turn_row,
+                "ai_turn_skill_application" if hits else "ai_turn_type_hint",
+                weight,
+                evidence_text or turn.get("thread_title") or turn_id,
+                metadata={
+                    "matched_terms": hits[:10],
+                    "turn_id": turn_id,
+                    "thread_id": turn.get("thread_id"),
+                    "thread_title": turn.get("thread_title"),
+                    "platform": turn.get("platform"),
+                    "model_slug": turn.get("model_slug"),
+                    "turn_type": turn.get("turn_type"),
+                    "hapa_relevance_score": turn.get("hapa_relevance_score"),
+                },
+            )
+
+
 def refresh_knowledge_skill_profile(con):
     ensure_schema(con)
     con.executescript(
@@ -18079,7 +18176,6 @@ def refresh_knowledge_skill_profile(con):
                     metadata={"matched_terms": hits[:8], "seq": row["seq"], "artifact_path": profile_item_path(row)},
                 )
 
-    turn_skill_seen = set()
     turn_cursor = con.execute(
         """
         SELECT
@@ -18101,91 +18197,7 @@ def refresh_knowledge_skill_profile(con):
         ORDER BY t.hapa_relevance_score DESC, t.turn_started_at DESC
         """
     )
-    for turn_value in turn_cursor:
-        turn = dict(turn_value)
-        turn_id = turn.get("turn_id")
-        hinted_labels = set(TURN_TYPE_SKILL_HINTS.get(turn.get("turn_type") or "", []))
-        evidence_text = norm_space(
-            " ".join(
-                [
-                    turn.get("objective") or "",
-                    turn.get("skill_signal") or "",
-                    turn.get("reusable_insight") or "",
-                    turn.get("model_response_summary") or "",
-                ]
-            )
-        )
-        text_norm = normalize(
-            " ".join(
-                [
-                    turn.get("objective") or "",
-                    turn.get("turn_type") or "",
-                    turn.get("user_text") or "",
-                    turn.get("model_response_summary") or "",
-                    turn.get("reusable_insight") or "",
-                    turn.get("skill_signal") or "",
-                    turn.get("thread_title") or "",
-                    turn.get("platform") or "",
-                    turn.get("model_slug") or "",
-                ]
-            )
-        )
-        if not text_norm:
-            continue
-        turn_row = {
-            "item_id": None,
-            "title": turn.get("objective") or turn.get("thread_title") or turn_id,
-            "source_system": "ai_chat_turns",
-            "medium": "turn",
-            "kind": turn.get("turn_type") or "ai_turn",
-            "exposure_count": 1,
-            "source_confidence": 0.88,
-            "metadata_json": json.dumps(
-                {
-                    "path": f"/api/turns/{quote(turn_id)}",
-                    "turn_id": turn_id,
-                    "thread_id": turn.get("thread_id"),
-                    "thread_title": turn.get("thread_title"),
-                    "platform": turn.get("platform"),
-                    "model_slug": turn.get("model_slug"),
-                    "turn_index": turn.get("turn_index"),
-                },
-                ensure_ascii=False,
-            ),
-        }
-        candidate_skill_rules = candidate_rules_for_norm_text(text_norm, SKILL_RULES, SKILL_RULE_TOKENS)
-        for label in hinted_labels:
-            rule = SKILL_RULES_BY_LABEL.get(label)
-            if rule and rule not in candidate_skill_rules:
-                candidate_skill_rules.append(rule)
-        for rule in candidate_skill_rules:
-            skill_id = stable_id("skill", normalize(rule["label"]))
-            if (skill_id, turn_id) in turn_skill_seen:
-                continue
-            hits = profile_rule_matches(text_norm, rule["needles"])
-            hinted = rule["label"] in hinted_labels
-            if not hits and not hinted:
-                continue
-            turn_skill_seen.add((skill_id, turn_id))
-            relevance = float(turn.get("hapa_relevance_score") or 0)
-            weight = 0.95 + relevance * 1.25 + min(0.85, len(hits) * 0.09) + (0.42 if hinted else 0.0)
-            record_skill(
-                rule,
-                turn_row,
-                "ai_turn_skill_application" if hits else "ai_turn_type_hint",
-                weight,
-                evidence_text or turn.get("thread_title") or turn_id,
-                metadata={
-                    "matched_terms": hits[:10],
-                    "turn_id": turn_id,
-                    "thread_id": turn.get("thread_id"),
-                    "thread_title": turn.get("thread_title"),
-                    "platform": turn.get("platform"),
-                    "model_slug": turn.get("model_slug"),
-                    "turn_type": turn.get("turn_type"),
-                    "hapa_relevance_score": turn.get("hapa_relevance_score"),
-                },
-            )
+    mine_turn_skill_evidence(turn_cursor, record_skill)
 
     body_rows = []
     for body_id, bucket in body_aggs.items():
