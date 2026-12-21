@@ -198,11 +198,14 @@ def by_source(items):
         yield thread, ordered_rows
 
 
-def alias_table(locators, previous=()):
+def alias_table(locators, previous=(), *, reviewed_attachments=()):
     """Preserve old full IDs, never infer identity from a timestamp or a prefix."""
     old={}
     current={}
     suffixes={}
+    reviewed={r['ref']:r for r in reviewed_attachments}
+    if len(reviewed)!=len(reviewed_attachments):
+        raise ValueError('duplicate_attached_revision')
     for loc in locators:
         ref=loc['occurrence']
         label=loc['id']
@@ -211,21 +214,32 @@ def alias_table(locators, previous=()):
         if ref in current or ref[:24] in suffixes:
             raise ValueError('turn_id_collision')
         suffixes[ref[:24]]=ref
-        current[ref]=(label,loc['inputDigest'])
+        current[ref]=loc
     for prior in previous:
         ref=prior['occurrence']
         if ref not in current:
             continue
-        label, digest=current[ref]
+        loc=current[ref]
+        label,digest=loc['id'],loc['inputDigest']
         if digest!=prior['inputDigest']:
-            # A text revision requires a new review, never silent redirection.
-            raise ValueError('changed_input_revision')
+            proof=reviewed.pop(ref,None)
+            if (not proof or proof['previous']!=prior['inputDigest'] or proof['current']!=digest
+                or proof['alias']!=prior['id'] or proof['source']!=prior['sourceVersion']
+                or prior['harness']!='chatgpt' or loc['harness']!='chatgpt'
+                or not prior['origin'].startswith('connector_interval') or loc['origin']!='openai_export'
+                or not proof['body'] or proof['body']!=prior['bodyKey'] or proof['body']!=loc['bodyKey']
+                or prior['inputKind']!=loc['inputKind'] or any(
+                    not proof[k] or prior[k]!=proof[k] or loc[k]!=proof[k]
+                    for k in ('nativeThread','nativeInput'))):
+                raise ValueError('changed_input_revision')
         for alias in [prior['id'], *prior.get('aliases',[])]:
             match=ID.fullmatch(alias)
             if not match or match[1]!=ref[:24]:
                 raise ValueError('prior_alias_not_bound')
             if alias!=label:
                 old.setdefault(ref,set()).add(alias)
+    if reviewed:
+        raise ValueError('unmatched_attached_revision')
     return {ref:sorted(v) for ref,v in old.items()}
 
 

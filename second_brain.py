@@ -11748,7 +11748,16 @@ def build_turns_for_thread(con, thread, ordered_messages):
     return turn_ids
 
 
+def current_chatgpt_archive(con):
+    """A legacy directory scan cannot establish a newer complete graph."""
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chatgpt_archive_heads'").fetchone():
+        return con.execute("SELECT 1 FROM chatgpt_archive_heads LIMIT 1").fetchone() is not None
+    return False
+
+
 def import_chatgpt_exports(con, root=HAPA_ARTIFACTS_ROOT):
+    if current_chatgpt_archive(con):
+        return {"skipped": "Verified account archive installed. Use the parent-scoped archive recovery reader."}
     root = Path(root)
     files = sorted(root.rglob("conversations-*.json")) if root.exists() else []
     counts = Counter()

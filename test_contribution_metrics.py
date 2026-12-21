@@ -103,6 +103,21 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(stats['totals']['withoutReply'],1)
         self.assertIsNone(stats['first'])
         self.assertEqual(stats['totals']['undated'],1)
+        c.executescript("""
+        insert into ai_chat_turns values
+        ('symbol','room','chatgpt',null,'q','ok','ready','✓','["ok"]'),
+        ('unconfirmed','room','chatgpt',null,'ask','hidden','ready','','[]');
+        insert into contribution_occurrences values
+        ('msg','chatgpt',null,1,0,1,'symbol','room',0,'openai_export','input'),
+        ('no','chatgpt',null,1,0,1,'unconfirmed','room',0,'other','input');
+        create view chatgpt_current_inputs as
+        select 'msg' occurrence,'symbol' turn_id,1 paired,1 eligible;
+        """)
+        stats,ids=m.sized(c)
+        self.assertEqual(set(ids),{'symbol','one'})
+        self.assertEqual(stats['totals']['replyWords'],3)
+        self.assertEqual(stats['totals']['withoutReply'],2)
+        self.assertEqual(stats['totals']['replyMessages'],2)
 
 if __name__=='__main__':
     unittest.main()

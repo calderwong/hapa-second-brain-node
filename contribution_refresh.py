@@ -114,7 +114,8 @@ class Owner:
 
     def previous(self, platform, tid, m):
         candidates = self.users[platform,m.key]
-        match = [v for v in candidates if v['tid']==tid or platform=='chatgpt']
+        # The same native node may occur in several cloned or forked conversations.
+        match = [v for v in candidates if v['tid']==tid]
         if len(match)==1:
             return match[0]
         if platform!='codex':
@@ -213,6 +214,8 @@ class Owner:
 
     def accept(self,platform,tid,path,revision,origin,pair,attrs=None,source_key=None):
         """An occurrence is a stable native record. Repeated words can be different occurrences."""
+        if platform=='chatgpt' and self.apply and brain.current_chatgpt_archive(self.c):
+            raise ValueError('use_parent_scoped_archive_refresh')
         m=pair.user
         native=source_key or m.key
         key=digest(json.dumps([platform,tid,native],separators=(',',':')))

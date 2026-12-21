@@ -424,6 +424,11 @@ def bionic(owner,config):
 def current_sources(owner,args,end):
     config=json.loads(args.library.read_text())
     for collect in [select_chat,hermes,pi,bionic]:
+        if collect is select_chat and owner.apply:
+            import second_brain
+            if second_brain.current_chatgpt_archive(owner.c):
+                owner.stats['chatgptVerifiedArchivePreserved']+=1
+                continue
         for platform,tid,path,rev,origin,pair in collect(owner,config):
             if time.monotonic()+60>end:
                 raise TimeoutError('stop_before_next_record')

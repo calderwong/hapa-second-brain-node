@@ -2,6 +2,8 @@
 
 The unit of experience here is one identifiable human input. Earlier reports focused on pairs with assistant text. The two counts answer different questions. A request can be evidence of inquiry even if the export never captured an answer. A long answer or a second analysis of the same request adds no human activity.
 
+For a verified account generation, follow [the archive procedure](ACCOUNT_RECOVERY.md). The installed explorer accepts an exact current or retained identifier after `#turn/`. The command it generates reopens only the chosen evidence, with optional replies and prior readings. A stored request, a reported action and a verified output support different statements.
+
 ## For a reader
 
 Start with an activity like **Research** across the whole collection, then narrow it to a subject. **Research in identity** is a subset. Choose **Asked** to see what help the person sought, **Demonstrated** for an act visible in the input itself, or **Reported** for a person's account of a prior action. Selecting several filters requires them to match one tag on the same input. For example, a request to illustrate a physics correction cannot by itself establish that the person drew the illustration.

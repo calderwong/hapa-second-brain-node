@@ -59,6 +59,11 @@ def coverage(cfg):
     import skill_study as study
     import skill_purpose as purpose
     ready(cfg)
+    if inv.pointer(cfg).exists():
+        installed,prior_head=inv.current(cfg)
+        if installed['report']['sources'].get('archive'):
+            from skill_archive_build import installed_coverage
+            return installed_coverage(cfg,installed,prior_head)
     ed=sc.load(cfg,aligned=True)
     cohort=study.human_sources(ed)
     primary,pending=study.first_plan(ed,cfg['target'])
@@ -126,6 +131,16 @@ def build(cfg, progress=emit):
     ready(cfg)
     with publishing(cfg):
         previous,latest=(inv.current(cfg,check=False) if inv.pointer(cfg).exists() else (None,None))
+        # A generic legacy refresh cannot downgrade an installed native graph
+        # to a partial connector snapshot or mix unrelated source cutoffs.
+        if previous and previous['report']['sources'].get('archive'):
+            from skill_archive_build import installed_coverage
+            inv.approved(cfg,previous['report']['sources'])
+            status=installed_coverage(cfg,previous,latest)
+            if not status['installedMatches'] or not status['readingsComplete']:
+                raise ValueError('refresh_the_installed_archive_first')
+            return dict(edition=latest['edition'],changed=False,measured=previous['report']['measured'],
+                        terms=latest['terms'],scope='existing-verified-archive',next='verify-links')
         start=time.monotonic()
         ed=sc.load(cfg,aligned=True)
         ready(cfg)

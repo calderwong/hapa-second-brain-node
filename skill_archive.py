@@ -181,7 +181,7 @@ def run(a):
             return
         if a.action=='compile':
             from skill_archive_build import compile_update
-            return compile_update(home,cfg,expected,before,head,ed)
+            return compile_update(home,dict(cfg,_config_path=a.config.resolve(strict=True)),expected,before,head,ed)
         guard(home,deadline)
         seconds=int(deadline-time.monotonic())
         require(300<=seconds<=21600,'insufficient_classification_budget')

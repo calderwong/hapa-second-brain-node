@@ -98,12 +98,21 @@ def sized(c):
     per_year=collections.defaultdict(collections.Counter)
     times=[]
     accepted={}
+    # An independently verified, visible response can consist entirely of
+    # symbols. A word counter cannot establish whether a message exists.
+    # Keep the historical fallback for sources with no visibility evidence.
+    confirmed=set()
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='view' AND name='chatgpt_current_inputs'").fetchone():
+        confirmed={r[0] for r in c.execute("""SELECT i.turn_id FROM chatgpt_current_inputs i
+            JOIN contribution_occurrences o ON o.event_key=i.occurrence AND i.turn_id=o.turn_id
+            WHERE o.platform='chatgpt' AND i.paired=1 AND i.eligible=1 AND o.response_count>0
+              AND o.response_words=0 AND o.disposition in ('input','answer')""")}
     for pair in pairs(c):
         label=pair['platform']
         stamp=pair['when']
         period=ym(stamp)
         slots=[totals,channels[label],months[period],per_year[period[:4] if period!='undated' else period]]
-        if not pair['n'] or not pair['returned']:
+        if not pair['n'] or (not pair['returned'] and pair['turn'] not in confirmed):
             for slot in slots:
                 slot.update(withoutReply=1,additionalSentWords=pair['sent'])
             continue
@@ -136,7 +145,7 @@ def sized(c):
         and not exists(select 1 from ai_chat_turns t where t.user_message_id=m.message_id)"""):
         if prompt_class(row['content_text'] or '') not in VISIBLE:
             continue
-        period=('undated' if label in ('notebooklm','windsurf') or row['content_type']=='grok_user_message'
+        period=('undated' if row['platform'] in ('notebooklm','windsurf') or row['content_type']=='grok_user_message'
                 else ym(row['created_at_source']))
         for slot in (totals,channels[row['platform']],months[period],per_year[period[:4] if period!='undated' else period]):
             slot.update(withoutReply=1,additionalSentWords=brain.word_count(authored_text(row['content_text'])))

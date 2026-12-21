@@ -1,5 +1,9 @@
 # AI Chat Turn Mining
 
+## Native account archives
+
+Use the [parent-scoped archive route](ACCOUNT_RECOVERY.md) for a full account export. A terminal connector page proves only what the reader saw. Compare the page to independent native submissions inside the same conversation. The legacy directory importer skips ChatGPT when the database has a verified account generation.
+
 Use [human-turn skills](HUMAN_TURN_SKILLS.md) for personal activity and retrieval. The event archive described here has a broader scope. It preserves delegated work and artifacts as well as human inputs.
 
 This node mines exported AI conversations into raw source rows, paired Hapa turns, Hapa Turn Cards, attribution records, and targeted FTS rows.

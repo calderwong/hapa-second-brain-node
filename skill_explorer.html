@@ -489,6 +489,19 @@ function detail(){
  const find=el('details');find.append(el('summary','Find similar turns or search the text'),el('p','These local commands return IDs and match information. Change the search terms and choose human, response, reading, chapter or any.','small'),el('code',db.base+' find --near '+r.id),el('code',db.base+' find --side human --query "physics"'));
  a.append(find,button('Back to results',()=>{$('results').scrollIntoView();$('search').focus()},'btnlite'))
 }
-view();
+function openAddress(){
+ if(!location.hash.startsWith('#turn/'))return false;
+ const key=location.hash.slice(6);
+ const row=data.find(r=>r.id===key||r.aliases.includes(key));
+ thread=restore=null;
+ clear({search:row?row.id:key});
+ selected=row||null;
+ view();
+ if(!row)$('selectionStatus').textContent='This exact turn is unavailable in this edition.';
+ else $('inspect').focus({preventScroll:true});
+ return true
+}
+window.addEventListener('hashchange',()=>{if(!openAddress())reset()});
+if(!openAddress())view();
 </script>
 </body></html>
