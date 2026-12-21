@@ -369,7 +369,7 @@ def metadata(count):
     print(compact(dict(count,at=first.now())),flush=True)
 
 
-def run(cfg,seconds,max_windows=None):
+def run(cfg,seconds,max_windows=None,*,edition=None,extra_stop=None):
     target=cfg['target']
     deadline=time.monotonic()+seconds
     count=Counter()
@@ -385,7 +385,7 @@ def run(cfg,seconds,max_windows=None):
         cm.require_home(p/'lock')
     with (paths['human']/'lock').open('a') as lock:
         fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-        ed=sc.load(cfg,aligned=True)
+        ed=edition if edition is not None else sc.load(cfg,aligned=True)
         n1,gaps=first_plan(ed,target)
         n2,queue=second_plan(ed,target)
         count.update(total=len(ed.items),text=len(human_sources(ed)),primaryExisting=len(n1),
@@ -395,7 +395,7 @@ def run(cfg,seconds,max_windows=None):
             return
         engine=prepare_model(cfg['harness'])
         def pause():
-            return (stop.exists() or time.monotonic()+98>=deadline or
+            return (stop.exists() or (extra_stop and extra_stop.exists()) or time.monotonic()+98>=deadline or
                     (max_windows is not None and count['windows']>=max_windows))
         def update(doc,folder):
             first.sealed(folder,doc)

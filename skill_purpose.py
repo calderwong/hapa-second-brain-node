@@ -157,7 +157,7 @@ def prepare(engine,batch,reader=intent):
         yield batch,t
 
 
-def run(cfg,seconds,*,limit=None,selection=None,spans=False):
+def run(cfg,seconds,*,limit=None,selection=None,spans=False,edition=None,extra_stop=None):
     import skill_inventory as inv
     target=cfg['target']
     stop=target/'STOP'
@@ -179,7 +179,7 @@ def run(cfg,seconds,*,limit=None,selection=None,spans=False):
     state=Counter()
     with lock.open('a') as owner:
         fcntl.flock(owner.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-        ed=sc.load(cfg,aligned=True,summaries=False)
+        ed=edition if edition is not None else sc.load(cfg,aligned=True,summaries=False)
         completed,gaps=plan(ed,target,spans=spans)
         if selection:
             chosen_file=target/'scope-verbs.private.json'
@@ -200,7 +200,7 @@ def run(cfg,seconds,*,limit=None,selection=None,spans=False):
         lex=intent.Lexicon(engine.tok,engine.mx,cues=True)
         for batch in (focus.batches(gaps) if spans else batches(gaps)):
             for rows,tokens in prepare(engine,batch,reader):
-                if (stop.exists() or time.monotonic()+98>=end or
+                if (stop.exists() or (extra_stop and extra_stop.exists()) or time.monotonic()+98>=end or
                         (limit is not None and state['windows']>=limit)):
                     study.metadata(dict(state,complete=False))
                     return
