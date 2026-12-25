@@ -163,7 +163,7 @@ new private context-pack route.
 After code changes, follow AGENTS verification: syntax check, deep health,
 capabilities and dry-run smoke. Documentation-only changes use link/source and
 exact retrieval checks. Report partial failures truthfully. Preserve unrelated
-work and commit source-safe changes; a commit is not permission to publish.
+work and commit and push: code and documentation always sync ([Code, documentation and data](https://github.com/calderwong/hapa/blob/main/docs/CODE_DOCS_AND_DATA.md)).
 
 
 ## Additive local owner CLIs

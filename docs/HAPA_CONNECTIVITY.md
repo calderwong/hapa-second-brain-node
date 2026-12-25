@@ -25,7 +25,7 @@ This repo is the Second Brain source package and local memory interface; durable
 
 ## Writes To
 
-- Source-safe docs, schemas, manifests, or small fixtures that can pass publication preflight.
+- Source-safe docs, schemas, manifests, or small fixtures without keys or runtime data.
 - Memory metadata, relation edges, lore records, or retrieval outputs; large DB payloads remain private.
 
 ## Related Hapa Nodes
@@ -50,29 +50,20 @@ This repo is the Second Brain source package and local memory interface; durable
 - `hapa-quest-keeper`: consolidated board overview and app coverage audit.
 - `$HAPA_VAULT_ROOT`: private companion root for heavy assets, runtime DBs, generated media, and relation exports.
 
-## Publication Boundary
+## What goes to GitHub
 
-- Publication strategy: `publish_source_with_vault_pointers`
-- Publication wave: `wave_4_wrap_or_initialize`
-- Current assembly gate: `local_pointer_after_review`
-
-Source code, docs, schemas, and tiny fixtures are Git candidates after preflight. Runtime DBs, WAL/SHM files, local tokens, generated media, model weights, logs, app bundles, and vault exports stay out of public Git and should be represented by pointer manifests or rebuild instructions.
-
-## Open Gates
-
-- Wrap or initialize a repo boundary before publication.
+Code and documentation always sync, at once and without a question, to a public home as well as to a private one. Runtime
+databases, WAL/SHM files, tokens, generated media, model weights, logs, app bundles and vault exports are data: they stay out of
+Git unless `.hapa/sync.json` says otherwise, and are represented by pointers or rebuild instructions. The rule: [Code, documentation and data](https://github.com/calderwong/hapa/blob/main/docs/CODE_DOCS_AND_DATA.md).
 
 ## Safe Next Commands
 
 - `git status --short`
-- `Apply vault pointer manifests only after vault copy and hash verification.`
-- `Choose GitHub owner, repo name, and private/public visibility before remote creation.`
-- `Run gitleaks/history scan before public release.`
-- `Do not move repos, create remotes, push, purge, copy heavy assets, or rewrite history without the matching approval gate.`
+- `git push` after every commit
 
 ## Verification
 
-Run the fastest local checks that exist for this repo before publication or assembly:
+Run the fastest local checks that exist for this repo before a commit:
 
 ```bash
 git status --short
