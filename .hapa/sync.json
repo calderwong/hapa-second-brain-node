@@ -1,0 +1,16 @@
+{
+  "schema": "hapa.sync/v1",
+  "node": "hapa-second-brain",
+  "says": "Code and documentation of this node always sync. This file says what may happen to what the copy on the Silicon Nexus collected. Calder, December 25, 2026: “I DO want Hapa Turns that are related to application/node/protocol development available publicly via that method, but all second brain data on this instance does NOT need to sync all the time and CAN be abbreviated or cleaned up before it goes public.”",
+  "data": [
+    { "kind": "The database of this copy, with everything in it", "paths": ["*.db", "*.db-*", "*.sqlite*", "**/*.db", "**/*.db-*", "**/*.sqlite*"], "rule": "stays" },
+    { "kind": "Conversations, memories, notes and imports as they were collected", "paths": ["wiki_articles/**", "tmp/**", "imports/**", "exports/**", "second_brain_manifest.json"], "rule": "stays" },
+    { "kind": "Training data and generated media", "paths": ["lora_training/**", "public/generated/**", "graphify-out/**"], "rule": "stays" },
+    { "kind": "Turns about building Hapa: applications, nodes, protocols", "paths": ["snapshots/turns/**"], "rule": "cleaned",
+      "how": "Only Turns that belong to a node, an application or a protocol. Shortened to what was asked, decided and built, with date, node and Turn id. No keys, home paths, contacts, health, money, family, or people other than Calder. Whatever does not clearly belong to Hapa development is left out and counted beside the snapshot.",
+      "when": "A new state when Calder asks for one or with a release, not after every Turn" },
+    { "kind": "Demo states, like the one the Character Sheet was built from", "paths": ["snapshots/demo/**"], "rule": "snapshot",
+      "how": "The public projection of the Character Sheet builder: counts and names, no conversations and no local paths",
+      "when": "When a demo needs it. It does not follow the live database" }
+  ]
+}

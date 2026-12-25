@@ -50,9 +50,14 @@ export HAPA_SECOND_BRAIN_EXPORT_ROOT="$HAPA_SECOND_BRAIN_DATA_ROOT/exports"
 
 If those variables are unset, the app keeps using the current local files so existing launchers keep working.
 
-## Publication Rules
+## What goes to GitHub
 
-GitHub-safe:
+The rule for each kind of data is [`.hapa/sync.json`](../.hapa/sync.json), and the sync reads it. Nobody is asked each time.
+There are three kinds. Code and documentation always sync. What this copy collected stays. Turns about building Hapa and demo
+states may go out as a snapshot: cleaned, shortened, and not after every change. The first example of such a snapshot is the
+[Character Sheet](https://github.com/calderwong/hapa-character-sheet), built from this database without its conversations.
+
+Always syncs:
 
 - `second_brain.py`
 - `public/` source files, excluding `public/generated/`
@@ -62,7 +67,7 @@ GitHub-safe:
 - `hapa-node.json`
 - `package.json`, `package-lock.json`
 
-Vault/private:
+Stays here:
 
 - `hapa_second_brain.db`
 - `*.db-wal`, `*.db-shm`

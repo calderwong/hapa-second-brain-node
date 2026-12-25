@@ -40,9 +40,10 @@ paused workloads, imports, owner delivery or sync/export holds.
 - **Custody:** Second Brain owns raw private text and full evidence. Overwind may
   mirror compact records and owns acknowledged Card subscriber history; Wiki
   owns promoted canon pages; neither mirror nor search transfers ownership.
-- **Publication rule:** source code and approved assets may be public, but live
-  databases, histories, chats, generated exports, LoRA data, WAL/SHM files, and
-  private evidence must never enter Git or public issue text.
+- **What syncs:** source code and documentation always, at once, without asking
+  Calder. What this copy collected follows [`.hapa/sync.json`](.hapa/sync.json):
+  live databases, histories, chats, LoRA data and private evidence stay. Turns
+  about building Hapa may go out shortened and cleaned, as a snapshot.
 
 ## Node Role
 
