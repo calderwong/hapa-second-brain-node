@@ -11885,6 +11885,12 @@ def notebook_messages_from_html(path, thread_id):
             }
         )
         index += 1
+    # NotebookLM lists a chat newest first. A chat starts with a question and ends with an
+    # answer, so a file that does the opposite is backwards. Ids keep their place in the file.
+    if messages and messages[0]["role"] == "assistant" and messages[-1]["role"] == "user":
+        messages.reverse()
+        for position, message in enumerate(messages):
+            message["message_index"] = position
     return messages
 
 
