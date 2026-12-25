@@ -170,6 +170,19 @@ Dreamer research article/search projection with an attributed notice while
 retaining native revision history. It is an explicit local owner CLI, not erasure
 or automatic source-policy synchronization.
 
+## Durable task authorization — 2026-11-08
+
+Reuse the existing authorization for the same task. When permission is
+actually needed, request a durable session/project grant or narrow reusable
+command prefix, bundle related access, and keep executable/helper paths stable.
+Do not ask again for each poll, batch, restart or context continuation. Preserve
+the grant's confirmed scope/duration and original authorization in the existing
+handoff without secrets. New scope, revocation, actual expiry and mandatory
+action-time controls remain distinct reasons to ask; explain the exact reason.
+Do not claim persistence that the platform has not confirmed or weaken controls
+to suppress prompts. See Hapa Protocol Standards, **Durable task authorization —
+2026-11-08**. This adds no new approval gate or recurring audit.
+
 ## Mesh Avatar authoring knowledge
 
 [The image-to-puppet discovery guide](docs/MESH_AVATAR_AUTHORING.md) routes to

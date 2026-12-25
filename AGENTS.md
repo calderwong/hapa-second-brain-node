@@ -133,3 +133,16 @@ Fastest path to a state answer:
 | Which store is stale? | Second Brain | `python3 second_brain.py sync-status` (per-edge signatures planned, amp-105) |
 
 Ownership & conflict rules: board event log wins task truth; `avatar-store.json` wins lore; SB ledger wins durability; Hermes `MEMORY.md` is a derived cache. No store writes another store's database directly — cross-store writes go through the owner's API/CLI. Builder→SB flows through the subscriber outbox (`data/subscribers/hapa-second-brain.ndjson`); SB→boards is read-only ingress links (`docs/KANBAN_UI_INGRESS.md`).
+
+## Durable task authorization — 2026-11-08
+
+Reuse the existing authorization for the same task. When permission is
+actually needed, request a durable session/project grant or narrow reusable
+command prefix, bundle related access, and keep executable/helper paths stable.
+Do not ask again for each poll, batch, restart or context continuation. Preserve
+the grant's confirmed scope/duration and original authorization in the existing
+handoff without secrets. New scope, revocation, actual expiry and mandatory
+action-time controls remain distinct reasons to ask; explain the exact reason.
+Do not claim persistence that the platform has not confirmed or weaken controls
+to suppress prompts. See Hapa Protocol Standards, **Durable task authorization —
+2026-11-08**. This adds no new approval gate or recurring audit.

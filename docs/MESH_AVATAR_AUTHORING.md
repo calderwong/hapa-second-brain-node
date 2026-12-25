@@ -63,3 +63,72 @@ remain future implementation. Preserve this limit in summaries and answers.
 Authored by Codex /root from Calder's November 16 request and existing owner
 evidence; exact current message ID unavailable. No other agent memory namespace
 was modified and no identity was adopted.
+
+
+## Blue benchmark discovery — November 16, 2026
+
+New scoped entries: `hapa-mesh-avatar-blue-benchmark-v1` (actual guided trial and
+comparison) and `hapa-mesh-avatar-local-models-v1` (small-model operating recipe).
+Qwen3.8 Flash Next and Ornith1.5 35B-A3B Vision ran through Hermes/oMLX, with
+GPT Image producing pixels. Both final five-view rigs required shared Codex
+engineering; neither demonstrated autonomous rig implementation or reliable
+visual self-review. Retain the distinction between native-pixel and auxiliary
+description phases, model-authored requests and root edits, technical passes and
+pending human acceptance. Search: Blue Orion benchmark, native Hermes vision,
+headset mic correspondence, false brow review, intermediate turn fan-out.
+Index the compact owner report, not raw model logs, media or feedback images.
+
+
+## Blue neck attachment correction — November 16, 2026
+
+The user's right-turn correction exposed mismatched generated neck/collar and
+fixed torso placement, despite good facial landmarks. Both assisted Blue lanes
+now have a connected-r4 revision with protected original faces, connected body
+extensions and one curved neck/body compositor. Old feedback and source artwork
+remain. Source identity, geometric checks and human acceptance stay separate.
+Discover `hapa-mesh-avatar-neck-attachment-v1` for the exact cause, rejected
+repairs, prompt example, interval-frame checks and small-model failure lessons.
+The owner source is `$HAPA_MESH_AVATAR_ROOT/packages/avatar-authoring/references/NECK_ATTACHMENT.md`.
+This does not attach a package automatically to Builder or qualify a live host.
+
+## Green Qwen trial — November 17, 2026
+
+New entries: `hapa-mesh-avatar-green-qwen-trial-v1` (assisted result, exact sources,
+model/controller ownership and receipts) and `hapa-mesh-avatar-local-operator-v1`
+(small packets and failure examples). Search: Green Conviction Qwen, scarf neck
+join, duplicate intermediate views, fixed stage assembly, fresh-read guard,
+turn-cap artifact success. Qwen ran a supplied assembler successfully; this does
+not establish autonomous new-avatar creation. Index the compact owner documents,
+not the raw native images, model logs or user feedback media.
+
+## Thor animal pilot — November 17, 2026
+
+New routes: `hapa-mesh-avatar-thor-feline-pilot-v1` and
+`hapa-mesh-avatar-animals-v1`. Retrieval terms: Thor Oranginal cat feline, short
+neck ruff collar, paw pinning tail curl, no human smiles, atlas cell reorder,
+truncated JSON local-model packet. Working seated puppet; Codex geometry plus
+Qwen-assisted prompts. Generic animal automation, gait and human acceptance are
+not established. Index compact documentation, not full-size media or raw logs.
+
+## Leo and consolidated animal gains — November 17, 2026
+
+New retrieval routes: `hapa-mesh-avatar-leo-canine-pilot-v1` and
+`hapa-mesh-avatar-animal-operator-v1`. Terms: Leo white Pomeranian dog canine,
+ASTRA collar, plume tail, pant tongue midpoint correspondence, one-output Qwen
+packet, consolidate gains Thor. User positively reviewed Thor; Leo human acceptance
+remains pending. Codex measured geometry and orchestrated; Qwen drafted all requests
+and a bounded still review. Index compact docs, not full-size media or raw logs.
+
+
+## Consolidated Leo gains and Falka transfer — November 17, 2026
+
+Calder positively reviewed Leo (“Ok looking good”); preserve its artwork/rig.
+The Falka trial (`$HAPA_MESH_AVATAR_ROOT/docs/FALKA_HUMAN_TRIAL_2026-11-17.md`)
+applies the gains back to a human: one-output Qwen packets, persisted dependency
+guards, connected collar fitting, protected upper-face recuts and midpoint review.
+It adds concrete fixes for small-face detection, fold regularization, async-save
+races, exact control-name bindings and inherited metadata mistakes. All six Qwen
+packets completed; rigging and repairs still required Codex. Falka is a usable
+assisted candidate with both smiles at three angles, not an autonomous build or
+qualified voice host. Fine hair softness and subtle concern/open-mouth contrast
+remain documented. See the report for the compact next-run recipe and evidence.
