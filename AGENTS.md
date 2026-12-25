@@ -146,3 +146,7 @@ action-time controls remain distinct reasons to ask; explain the exact reason.
 Do not claim persistence that the platform has not confirmed or weaken controls
 to suppress prompts. See Hapa Protocol Standards, **Durable task authorization —
 2026-11-08**. This adds no new approval gate or recurring audit.
+
+## Base Hapa Node Standard adoption
+
+Read [docs/HAPA_NODE.md](docs/HAPA_NODE.md) and [hapa-standard.json](hapa-standard.json) for the versioned Base Node target and current gaps. Keep the normative mirror byte-identical; local choices belong in the adoption record. Preserve actual identities, owner boundaries and the current selected implementation work. Do not infer conformance, live registration, memory ingestion or scheduler activation from these source files.

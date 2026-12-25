@@ -25,6 +25,17 @@ This shorter entry was introduced on 2026-09-26 after the onboarding pilot.
 The **complete prior README remains in [REFERENCE.md](REFERENCE.md)**, preserving
 examples and history. Those examples do not override current source or gates.
 
+## Base Hapa Node Standard
+
+This repository now carries the [Base Hapa Node Standard draft and local adoption record](docs/HAPA_NODE.md), including the seven pillars, common I/O Bar, conformance cases, and Second Brain update protocol. Status: **targeting; not assessed**. The source-only specification does not certify this node or activate registrations, telemetry export, or recurring jobs.
+
+## Source identity
+
+This repository is the configured GitHub source destination for the native Second Brain checkout. Both editions use the same `hapa-second-brain` project ID. Keep one native registration for that owner. Inspect the exact revision before using a tool from another edition. Private memory, databases and credentials remain in local custody.
+
+
+[Interface coverage and verification](docs/FEATURE_PARITY.md)
+
 ## Setup and prerequisites
 
 Use this checkout's Python 3 interpreter and source modules for the owner CLI
