@@ -200,3 +200,7 @@ to suppress prompts. See Hapa Protocol Standards, **Durable task authorization �
 the source-revisioned Bella/Stella/Red lessons, authoring skill, prompt recipes,
 local-vision review and Builder handoff. Use scoped article retrieval; no media
 mirror or broad refresh is needed.
+
+## License
+
+[AGPL-3.0-or-later](LICENSE) with [additional terms](LICENSE-ADDITIONS.md): free to use, change and sell. Whoever passes on a changed version, or lets others use one over a network, gives them its source, and the line “Built on Hapa Second Brain Node, from Hapa” stays. What was taken from here under MIT before December 27, 2026 stays MIT. Who made it, what is in it from others and what is not given: [NOTICE.md](NOTICE.md). Why this license: [Licenses and credit](https://github.com/calderwong/hapa/blob/main/docs/LICENSING.md).

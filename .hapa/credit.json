@@ -1,0 +1,52 @@
+{
+  "schema": "hapa.credit/1",
+  "name": "Hapa Second Brain Node",
+  "what": "Private memory on your own computer: search, sources, notes of agents, and finding what Hapa can do",
+  "shelf": "orchestration",
+  "license": "AGPL-3.0-or-later",
+  "elsewhere": [],
+  "reserved": [
+    "The name Hapa and its signs",
+    "Music, pictures and Avatars as characters, unless their own Card says otherwise",
+    "Records taken in from others: they keep their authors and terms. The private collection is not in here",
+    "Packages that are only installed: each under its own license"
+  ],
+  "link": "https://github.com/calderwong/hapa-second-brain-node",
+  "holds": [
+    {
+      "name": "Hapa.ai / Calder Wong"
+    }
+  ],
+  "made": [
+    {
+      "who": "Calder Wong",
+      "did": "the idea, the direction and the decisions",
+      "shows": "57 commits by December 27, 2026"
+    },
+    {
+      "who": "Codex",
+      "did": "worked on it",
+      "shows": "20 commits by December 27, 2026"
+    },
+    {
+      "who": "Claude Opus 5.6",
+      "did": "wrote along",
+      "shows": "5 commits by December 27, 2026"
+    }
+  ],
+  "contains": [
+    {
+      "name": "three.js r160",
+      "by": "the three.js authors",
+      "license": "MIT",
+      "url": "https://github.com/mrdoob/three.js",
+      "where": "public/vendor/three.module.js"
+    }
+  ],
+  "learned_from": [],
+  "parents": [],
+  "gaps": [
+    "Which agent wrote which part before December 2026: most commits carry only the name of Calder Wong",
+    "Who taught the ideas in it: nobody has linked that here yet"
+  ]
+}

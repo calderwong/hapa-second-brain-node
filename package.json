@@ -3,7 +3,7 @@
   "version": "0.2.1",
   "private": true,
   "description": "Electron desktop shell for the local-first Hapa Second Brain node.",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",

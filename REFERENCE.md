@@ -361,6 +361,6 @@ Agents should name which profile they are invoking, why they are invoking it, wh
 
 The Hapa-specific application and integration work is attributed to Hapa.ai /
 Calder Wong unless a file or imported record states otherwise. Imported source
-records retain their original authorship and terms. No repository-wide license
-grant is currently declared; public source visibility does not grant access to
-the private corpus or permission to republish imported material.
+records retain their original authorship and terms. The repository is
+under AGPL-3.0-or-later with additional terms, see `LICENSE` and `NOTICE.md`.
+Public source visibility does not grant access to the private corpus or permission to republish imported material.
