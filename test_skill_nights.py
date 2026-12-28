@@ -85,6 +85,18 @@ class Nights(unittest.TestCase):
         ed = nights.edition(self.cfg)
         self.assertEqual([(v.request, v.complete) for v in ed.items.values()], [('Build the lamp', True)])
 
+    def test_whoever_only_reads_still_gets_in(self):
+        self.record('one', [line('user', 'a', 'Build the lamp'), line('assistant', 'b', 'Lamp built')])
+        run = nights.take(self.cfg, True)['run']
+        for _ in range(2):
+            with closing(sqlite3.connect(self.cfg['database'].as_uri()+'?mode=ro', uri=True)) as c:
+                self.assertTrue(c.execute('select count(*) from ai_chat_turns').fetchone())
+            nights.back(self.cfg, run, True) if run else None
+            run = None
+        for end in ('-wal', '-shm'):
+            Path(str(self.cfg['database'])+end).unlink()
+        self.assertEqual(len(nights.edition(self.cfg).items), 0)
+
     def test_a_hold_holds(self):
         (self.cfg['target']/'STOP').touch()
         with self.assertRaises(SystemExit):

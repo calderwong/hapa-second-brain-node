@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, contextmanager
 import fcntl
 import functools
 import gzip
@@ -62,10 +62,37 @@ def lock(cfg):
     return f
 
 
+def looking(db):
+    """Read only. Without the two files beside it nobody can open the database that way, so here it opens as an owner who may not write."""
+    try:
+        c = cs.ro(db)
+        c.execute('select 1 from sqlite_master').fetchone()
+        return c
+    except sqlite3.OperationalError:
+        c = sqlite3.connect(Path(db).resolve(strict=True).as_uri()+'?mode=rw', uri=True, timeout=30)
+        c.row_factory = sqlite3.Row
+        c.execute('pragma query_only=on')
+        return c
+
+
+@contextmanager
+def visit(db, apply):
+    """The last writer to leave takes those two files along. A reader who leaves after it does not, so other readers still get in."""
+    c = owner(db, apply)
+    try:
+        yield c
+    finally:
+        if apply:
+            with closing(looking(db)):
+                c.close()
+        else:
+            c.close()
+
+
 def owner(db, apply):
     db = db.resolve(strict=True)
     if not apply:
-        return cs.ro(db)
+        return looking(db)
     c = sqlite3.connect(db.as_uri()+'?mode=rw', uri=True, timeout=30)
     c.row_factory = sqlite3.Row
     if c.execute('pragma journal_mode').fetchone()[0] != 'wal':
@@ -127,7 +154,7 @@ def take(cfg, apply=False, now=time.time):
     late, bad = {str(r.file): now()-r.file.stat().st_mtime < claude.QUIET for r in records}, Counter()
     for r in records:
         bad.update(r.counts)
-    with closing(owner(cfg['database'], apply)) as c:
+    with visit(cfg['database'], apply) as c:
         before, shared = intake.initial_rows(c), names(c)
         known = {r[0] for r in c.execute("select event_key from contribution_occurrences")}
         o = intake.Owner(c, apply)
@@ -226,7 +253,7 @@ def back(cfg, run, apply=False):
     doc, n = load(path), Counter()
     if not doc or doc['schema'] != SCHEMA:
         raise ValueError('no_such_run')
-    with closing(owner(cfg['database'], apply)) as c:
+    with visit(cfg['database'], apply) as c:
         threads, gone = set(), []
         if apply:
             c.execute('begin immediate')
@@ -310,7 +337,7 @@ def edition(cfg):
     import skill_scaffold as scaffold
     import skill_sources as src
     items = {}
-    with closing(cs.ro(cfg['database'])) as c:
+    with closing(looking(cfg['database'])) as c:
         c.execute('begin')
         rows = c.execute("""select o.*,m.content_text,m.message_index,t.turn_index,t.response_message_ids_json
             from contribution_occurrences o join ai_chat_messages m on m.message_id=o.message_id
