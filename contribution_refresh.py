@@ -234,7 +234,8 @@ class Owner:
             # A previously pending prompt can acquire a reply. Keep both editions.
             # `cloud_origin` was set aside for how its conversation began, and may have been the person's after all.
             completing=(old['prompt_digest']==a[3] and old['disposition'] in ('active','unanswered','cloud_origin')
-                        and not old['turn_id'] and pair.disposition in HUMAN)
+                        and not old['turn_id'] and (pair.disposition in HUMAN or
+                                                    pair.disposition=='unanswered' and old['disposition']!='unanswered'))
             if not completing:
                 changed=old['prompt_digest']!=a[3] or old['response_digest']!=a[8]
                 self.counts[platform]['changedEvidence' if changed else 'reused']+=1
@@ -243,7 +244,7 @@ class Owner:
                 prior=json.dumps(dict(old),sort_keys=True)
                 self.c.execute("INSERT INTO contribution_occurrence_history VALUES(?,?,?,?)",
                                (key,digest(prior),brain.now_iso(),prior))
-            self.counts[platform]['lateReplies']+=1
+            self.counts[platform]['lateReplies' if pair.disposition in HUMAN else 'lateWords']+=1
         matched=self.previous(platform,tid,m)
         if old and not matched and old['message_id'] and old['provenance']=='promptOnly':
             matched=dict(mid=old['message_id'],retained=True,turn=None)

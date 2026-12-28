@@ -102,6 +102,21 @@ class Nights(unittest.TestCase):
         nights.back(self.cfg, first['run'], True)
         self.assertEqual(self.rows(), before)
 
+    def test_words_an_earlier_run_only_noted_go_in(self):
+        self.record('one', [line('user', 'a', 'Build a boat')], age=5)
+        def noted(o, *a):
+            a[-1].disposition = 'active'
+            o.accept(*a)
+        with patch.object(nights, 'ahead', noted):
+            nights.take(self.cfg, True)
+        inside = self.rows()
+        self.assertEqual(len(nights.edition(self.cfg).items), 0)
+        done = nights.take(self.cfg, True)
+        self.assertEqual(done['by']['claude']['lateWords'], 1)
+        self.assertEqual([v.request for v in nights.edition(self.cfg).items.values()], ['Build a boat'])
+        nights.back(self.cfg, done['run'], True)
+        self.assertEqual(self.rows(), inside)
+
     def test_the_words_of_a_busy_conversation_do_not_wait(self):
         self.record('one', [line('user', 'a', 'Build the lamp'), line('assistant', 'b', 'Lamp built'), queued('q', 'Build a boat'),
                             queued('r', 'And a blimp')], age=5)
