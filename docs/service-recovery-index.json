@@ -1,0 +1,7 @@
+{
+  "contract": "hapa.protocol-index/v1",
+  "owner": "hapa-second-brain",
+  "documents": [
+    {"slug":"hapa-second-brain-local-service-recovery-v1","title":"Second Brain local service recovery and lifecycle","path":"docs/LOCAL_SERVICE_RECOVERY.md"}
+  ]
+}

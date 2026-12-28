@@ -1,5 +1,10 @@
 # Hapa Second Brain CLI
 
+Pilot raw-source operations: `python3 -B second_brain.py pilot --help`.
+See [Pilot sources](PILOT_SOURCES.md) for export-only Apple Notes ingestion,
+owner search, revision lookup, verification and backup. No legacy corpus refresh
+is needed or appropriate for this private collection.
+
 Run commands from the project root:
 
 ```bash
@@ -7,6 +12,15 @@ cd "$HAPA_SECOND_BRAIN_ROOT"
 ```
 
 ## Protocol Commands
+
+Four-stage onboarding evidence and explicit optional reuse:
+`python3 -B onboarding_evidence.py --help`. See [contract, examples and limits](ONBOARDING_EVIDENCE.md).
+Status/plan are read-only; record defaults to dry-run, with explicit apply.
+
+Agent entry: `python3 second_brain.py article hapa-shared-grounding-v1` then
+`article hapa-agent-start-v1`. Source revisions matter. The finite owner CLI
+`python3 -B protocol_awareness.py --help` supports read-only per-context status
+and explicit dry-run/apply exposure receipts; see [awareness](PROTOCOL_AWARENESS.md).
 
 ```bash
 python3 second_brain.py health --deep
@@ -164,3 +178,46 @@ python3 second_brain.py index-v2
 The slug is restricted to lowercase letters, numbers, and hyphens; the source
 must remain directly below the configured article root and the article must
 already exist in Second Brain.
+# Additive context-pack review CLI
+
+For narrow changed-document indexing, use `python3 -B protocol_catalog.py --help`
+and [the protocol catalog](PROTOCOL_CATALOG.md). Dry-run/check do not rebuild
+the DB; apply preserves revision history and updates only selected article/FTS
+rows. Do not run a global `index-v2` after this scoped path.
+
+`python3 second_brain.py context-pack --manifest` describes the bounded,
+read-only purpose-shaped pack compiler. Private reads require `--access-file`
+and an authorized exact namespace. See [usage and limits](CONTEXT_PACKS.md).
+
+## Independent logical agent memories
+
+`python3 -B agent_memory.py capabilities` describes the bounded `provision`,
+`append`, `status` and author-only `context` commands. Writes require an explicit
+private namespace/provisioner grant and default to dry-run. See
+[exact contract and limits](AGENT_MEMORY.md); no service or schema migration is needed.
+
+## Shared character layers
+
+`python3 -E -s -B character_memory.py capabilities` describes the exact-ID
+`read`, `save`, `history` and `provision` owner route. Saves use revision/digest
+conflict checks and default to dry-run. See [contract and limits](CHARACTER_MEMORY.md).
+
+## Character history v2 and Writer checkpoints
+
+`character_memory.py` adds exact revision/as-of reads, metadata history pages,
+selected hash-chain verification and append-only Writer project checkpoints.
+New writes require structured sources and provenance. See
+[the v2 owner contract](CHARACTER_MEMORY.md) for request envelopes, strict restores,
+project grants and configurable transport budgets; no per-layer or lifetime
+history authoring quota remains. The v1 source guide is preserved alongside it.
+
+
+## Scoped emoji and node owners
+
+`python3 -E -s -B emoji_memory.py capabilities` is DB-free. Explicit emoji read/
+write and frozen import contracts are in [EMOJI_MEMORY.md](EMOJI_MEMORY.md).
+`python3 -E -s -B node_registration.py --help` describes the separate query-only
+registration dry run and explicit apply; see [NODE_REGISTRATION.md](NODE_REGISTRATION.md).
+These standalone modules do not modify the legacy `second_brain.py` parser or
+create automatic HTTP/UI integration. Use the existing DB; no broad import or
+refresh is needed. [Source review limits](LOCAL_GIT_REVIEW_2026-10-22.md).

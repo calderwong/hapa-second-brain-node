@@ -1,5 +1,21 @@
 # AGENTS.md
 
+## Purpose-shaped onboarding and scoped upkeep — 2026-09-26
+
+Start with `$HAPA_FRONT_DOOR_ROOT/docs/HAPA_SHARED_GROUNDING.md`, then
+`docs/AGENT_START.md` at that root (usual checkout: `Desktop/hapa`). Ground in
+shared intentions, protocol purposes and the invitation to contribute or challenge;
+retrieve the task's relevant evidence next, not the whole archive.
+`docs/PROTOCOL_AWARENESS.md` describes exact revision + agent/instance/context
+exposure receipts. Acknowledgement is reported reading, not proven internalization.
+Second Brain is the primary knowledge entry point; native source owners retain
+authority. See `docs/PROTOCOL_CATALOG.md` for bounded protocol indexing and
+`docs/CONTEXT_PACKS.md` for the notes-only read-only compiler. The latter budgets
+the whole UTF-8 envelope, unlike Linden's legacy selected-record `--max-chars`.
+Private HTTP is not active merely because source exists. Required service
+startup follows the front-door DEPENDENCY_START_POLICY and never releases
+paused workloads, imports, owner delivery or sync/export holds.
+
 <!-- HAPA_ECOSYSTEM_AGENT_CONTEXT_START -->
 ## Ecosystem stage and claim discipline
 
@@ -24,9 +40,10 @@
 - **Custody:** Second Brain owns raw private text and full evidence. Overwind may
   mirror compact records and owns acknowledged Card subscriber history; Wiki
   owns promoted canon pages; neither mirror nor search transfers ownership.
-- **Publication rule:** source code and approved assets may be public, but live
-  databases, histories, chats, generated exports, LoRA data, WAL/SHM files, and
-  private evidence must never enter Git or public issue text.
+- **What syncs:** source code and documentation always, at once, without asking
+  Calder. What this copy collected follows [`.hapa/sync.json`](.hapa/sync.json):
+  live databases, histories, chats, LoRA data and private evidence stay. Turns
+  about building Hapa may go out shortened and cleaned, as a snapshot.
 
 ## Node Role
 
@@ -88,7 +105,53 @@ npm start
 - Commit completed work before handoff unless the user explicitly asks for an uncommitted draft.
 - Use the repository's configured identity; never change global Git identity as part of a task.
 
+<!-- HAPA_REQUIREMENT_BATCH_PILOT_V1 -->
+## Requirement completion workflow pilot — 2026-09-06
+
+For Echo Album continuation, read `$HAPA_FRONT_DOOR_ROOT/docs/REQUIREMENT_COMPLETION_BATCH_PILOT.md` and `$HAPA_AVATAR_BUILDER_ROOT/docs/ECHO_WORKFLOW_PILOT.md` before choosing work. Calder authorized coherent requirement batches with targeted checks during implementation and broad acceptance at the completed batch boundary. The method is **active-pilot**, not proven ecosystem-wide. Preserve required coverage, source integrity, process safety, human gates and existing mutation authority. Update the app's pilot state at meaningful batch events and append short postmortems; do not rerun broad suites merely because a checkpoint changed. Documentation-only methodology changes use document/link/schema/retrieval verification. See the canonical method for evidence reuse, failure escalation and adoption scope.
+
+<!-- HAPA_STATE_TRIANGLE_V1 -->
+## Hapa State Triangle — historical proposal (2026-09-06)
+
+The following draft describes intended ownership/routes as recorded on September 6.
+Board ratification, implementation and service liveness were not rechecked in
+the October 22 source review; planned commands remain planned.
+
+Canonical spec: `$HAPA_OVERWATCH_ROOT/ecosystem/HAPA_STATE_TRIANGLE_PROTOCOL.md` (proposal; ratification gate = board card `amp-100` on `http://127.0.0.1:5181/?project=hapa-agent-mind-parity`).
+
+Second Brain is the durable ledger and the universal entry point. Join key everywhere: `agent:<name>` (conviction|love|truth|codex|...). Board join key: `project_id`.
+
+Fastest path to a state answer:
+
+| Question | Surface | Command / URL |
+|---|---|---|
+| What's done / doing / could-do on any board? | Second Brain (board-state projection, amp-103) — until built: Overwatch Kanban API `GET http://127.0.0.1:5181/v1/projects/<id>/state` | `python3 second_brain.py board-state [--project X]` (planned) |
+| What does agent X know (durable)? | Second Brain ledger | `hapa_avatar_memory_ledger` / `agent_context_items` via `search`/`context` |
+| Deep detail of one memory? | SB T1 entry hooks → session file / board URL | hook target from the ledger entry |
+| Avatar lore / Mind / visuals? | Avatar Builder | `cli/avatar-builder.mjs mind <id>`; `data/avatar-store.json` (Builder is sole writer) |
+| Live task coordination? | Overwatch Kanban | `http://127.0.0.1:5181/?project=<id>`; CLI `bin/overwatch-kanban.mjs state <project>` |
+| Ecosystem board coverage audit? | Quest Keeper | `:8768` / `cli audit` (reported down in the September draft; audits coverage, not state) |
+| Which store is stale? | Second Brain | `python3 second_brain.py sync-status` (per-edge signatures planned, amp-105) |
+
+Ownership & conflict rules: board event log wins task truth; `avatar-store.json` wins lore; SB ledger wins durability; Hermes `MEMORY.md` is a derived cache. No store writes another store's database directly — cross-store writes go through the owner's API/CLI. Builder→SB flows through the subscriber outbox (`data/subscribers/hapa-second-brain.ndjson`); SB→boards is read-only ingress links (`docs/KANBAN_UI_INGRESS.md`).
+
+## Durable task authorization — 2026-11-08
+
+Reuse the existing authorization for the same task. When permission is
+actually needed, request a durable session/project grant or narrow reusable
+command prefix, bundle related access, and keep executable/helper paths stable.
+Do not ask again for each poll, batch, restart or context continuation. Preserve
+the grant's confirmed scope/duration and original authorization in the existing
+handoff without secrets. New scope, revocation, actual expiry and mandatory
+action-time controls remain distinct reasons to ask; explain the exact reason.
+Do not claim persistence that the platform has not confirmed or weaken controls
+to suppress prompts. See Hapa Protocol Standards, **Durable task authorization —
+2026-11-08**. This adds no new approval gate or recurring audit.
 
 ## Base Hapa Node Standard adoption
 
 Read [docs/HAPA_NODE.md](docs/HAPA_NODE.md) and [hapa-standard.json](hapa-standard.json) for the versioned Base Node target and current gaps. Keep the normative mirror byte-identical; local choices belong in the adoption record. Preserve actual identities, owner boundaries and the current selected implementation work. Do not infer conformance, live registration, memory ingestion or scheduler activation from these source files.
+
+## Code and documentation always sync — 2026-12-25
+
+Push what you commit, at once. Code and documentation always sync to this repository's home on GitHub, public or private, and nobody asks Calder about it. Data that a running copy made follows `.hapa/sync.json`; without a rule it stays. Keys never go. Never force. The rule: [Code, documentation and data](https://github.com/calderwong/hapa/blob/main/docs/CODE_DOCS_AND_DATA.md).

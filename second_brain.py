@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import attribution_annotations as attribution_annotation_owner
 import base64
 import csv
 import fcntl
@@ -10762,7 +10763,9 @@ def generate_articles(con, limit=18):
 
 This database is a local knowledge map of Calder's media intake, reading, listening, and transcript-backed YouTube history.
 
-## What Is In Here
+## Inventory snapshot generated {now_iso()}
+
+Counts are stored rows at generation time, not current runtime health or evidence quality.
 
 - {stats['items']:,} content items across YouTube, Prime Video, Kindle, Goodreads, and Audible.
 - {stats['exposures']:,} personal exposure events: watched, read, listened, owned, acquired, or shelved.
@@ -10771,7 +10774,7 @@ This database is a local knowledge map of Calder's media intake, reading, listen
 
 ## How Agents Should Read This
 
-The core question is not just "what exists?" but "what does Calder know, how did he encounter it, and where is the evidence?"
+The core question is "what exists, what exposure is recorded, and where is the evidence?" Exposure does not establish knowledge, comprehension, memory, endorsement, or ability to apply a source. Transcript presence does not prove its claims true.
 
 - Use `content_items` for durable objects.
 - Use `exposures` for Calder's relationship to the object.
@@ -10781,7 +10784,7 @@ The core question is not just "what exists?" but "what does Calder know, how did
 
 ## Initial Interpretation
 
-The strongest evidence streams are YouTube transcript-backed learning, reading/listening inventory, and Prime watch history. YouTube provides the most granular "how I know it" layer because transcripts preserve actual source language. Reading and Audible give durable long-form conceptual anchors. Prime adds narrative, genre, and cultural pattern exposure.
+The strongest evidence streams are YouTube transcript-backed learning, reading/listening inventory, and Prime watch history. YouTube provides a granular source-language layer because transcripts preserve source language. Reading and Audible give durable long-form conceptual anchors. Prime adds narrative, genre, and cultural pattern exposure.
 """
     write_wiki_article(
         con,
@@ -11910,6 +11913,12 @@ def notebook_messages_from_html(path, thread_id):
             }
         )
         index += 1
+    # NotebookLM lists a chat newest first. A chat starts with a question and ends with an
+    # answer, so a file that does the opposite is backwards. Ids keep their place in the file.
+    if messages and messages[0]["role"] == "assistant" and messages[-1]["role"] == "user":
+        messages.reverse()
+        for position, message in enumerate(messages):
+            message["message_index"] = position
     return messages
 
 
@@ -17783,16 +17792,22 @@ def refresh_taste_profile(con):
 
 
 def profile_rule_matches(text_norm, needles):
-    padded = f" {text_norm} "
     hits = []
     for needle in needles:
         needle_norm = normalize(needle)
         if not needle_norm:
             continue
         if len(needle_norm) <= 3:
-            matched = f" {needle_norm} " in padded
+            matched = re.search(rf"(?<![a-z0-9]){re.escape(needle_norm)}(?![a-z0-9])", text_norm) is not None
         else:
-            matched = f" {needle_norm} " in padded or needle_norm in text_norm
+            variants = [needle_norm]
+            if needle_norm.endswith("y"):
+                variants.append(f"{needle_norm[:-1]}ie")
+            variant_pattern = "|".join(re.escape(value) for value in variants)
+            matched = re.search(
+                rf"(?<![a-z0-9])(?:{variant_pattern})[a-z0-9]*(?![a-z0-9])",
+                text_norm,
+            ) is not None
         if matched:
             hits.append(needle)
     return hits
@@ -17921,6 +17936,73 @@ def mine_turn_skill_evidence(turn_cursor, record_skill):
                     "hapa_relevance_score": turn.get("hapa_relevance_score"),
                 },
             )
+
+YOUTUBE_PROFILE_WRAPPER_TOPICS = {
+    "source provenance",
+    "transcriptapi",
+    "youtube",
+    "youtube history",
+    "youtube video source",
+}
+
+
+def profile_skill_signal_text(row):
+    """Return content-bearing text for skill inference.
+
+    YouTube summaries include operational wrapper text describing transcript
+    capture and provenance. Those words are useful for source custody but are
+    not evidence that every watched video teaches transcript ingestion,
+    knowledge-graph modeling, or media-pipeline operation.
+    """
+    path = profile_item_path(row)
+    if row.get("source_system") != "youtube":
+        return " ".join(
+            str(part or "")
+            for part in (
+                row.get("title"),
+                row.get("creator_display"),
+                row.get("description"),
+                row.get("topics"),
+                row.get("entities"),
+                row.get("source_system"),
+                row.get("medium"),
+                row.get("kind"),
+                path,
+            )
+        )
+
+    description = norm_space(row.get("description") or "")
+    description_lower = description.lower()
+    foreground_marker = "foregrounds:"
+    opening_marker = "representative opening signal:"
+    if foreground_marker in description_lower:
+        description = description[description_lower.index(foreground_marker) + len(foreground_marker) :]
+        description_lower = description.lower()
+        if opening_marker in description_lower:
+            description = description[: description_lower.index(opening_marker)]
+    metadata = json_loads(row.get("metadata_json"), {})
+    raw_topics = metadata.get("topics_json") if isinstance(metadata, dict) else []
+    if not isinstance(raw_topics, list):
+        raw_topics = []
+    if not raw_topics:
+        raw_topics = str(row.get("topics") or "").split(",")
+    topics = [
+        topic.strip()
+        for topic in raw_topics
+        if isinstance(topic, str)
+        and topic.strip()
+        and normalize(topic) not in YOUTUBE_PROFILE_WRAPPER_TOPICS
+        and normalize(topic) not in TOPIC_RULES
+    ]
+    return " ".join(
+        str(part or "")
+        for part in (
+            row.get("title"),
+            row.get("creator_display"),
+            description,
+            " ".join(topics),
+        )
+    )
 
 
 def refresh_knowledge_skill_profile(con):
@@ -18094,6 +18176,7 @@ def refresh_knowledge_skill_profile(con):
             )
         )
         text_norm = normalize(text)
+        skill_text_norm = normalize(profile_skill_signal_text(row))
         base = profile_base_weight(row)
         for rule in candidate_rules_for_norm_text(text_norm, KNOWLEDGE_BODY_RULES, KNOWLEDGE_RULE_TOKENS):
             hits = profile_rule_matches(text_norm, rule["needles"])
@@ -18106,8 +18189,8 @@ def refresh_knowledge_skill_profile(con):
                     row.get("description") or row.get("title"),
                     {"matched_terms": hits[:8], "artifact_path": path},
                 )
-        for rule in candidate_rules_for_norm_text(text_norm, SKILL_RULES, SKILL_RULE_TOKENS):
-            hits = profile_rule_matches(text_norm, rule["needles"])
+        for rule in candidate_rules_for_norm_text(skill_text_norm, SKILL_RULES, SKILL_RULE_TOKENS):
+            hits = profile_rule_matches(skill_text_norm, rule["needles"])
             if not hits:
                 continue
             source_factor = 1.3 if row.get("source_system") in hapa_skill_sources else 0.74
@@ -25773,7 +25856,7 @@ def refresh_information_attribution_layer(con):
             source_system="seed_wiki_article",
             confidence=0.86,
             evidence_text=row["summary"] or row["title"],
-            metadata={"article_type": row["article_type"]},
+            metadata={"article_type": row["article_type"], "attribution_basis": "heuristic_seed_from_summary", "human_review_status": "not_evidenced_by_seed", "actor_identity_status": "not_verified_by_seed"},
         )
         add_information_attribution(
             con,
@@ -25785,7 +25868,7 @@ def refresh_information_attribution_layer(con):
             source_system="seed_wiki_article",
             confidence=0.72,
             evidence_text=row["summary"] or row["title"],
-            metadata={"article_type": row["article_type"]},
+            metadata={"article_type": row["article_type"], "attribution_basis": "heuristic_seed_from_summary", "human_review_status": "not_evidenced_by_seed", "actor_identity_status": "not_verified_by_seed"},
         )
         add_information_derivation(
             con,
@@ -25814,6 +25897,21 @@ def refresh_information_attribution_layer(con):
 def install_attribution_protocol_article(con):
     ensure_schema(con)
     body_md = """# Actor Attribution And Avatar Memory Protocol
+
+## Evidence limits — 2026-10-01
+
+The attribution seed assigns all wiki articles to `Calder.agents()` as created
+and Calder as curated from title/summary with fixed confidence values. Those are
+heuristic seeded labels, not individual authorship, endorsement, human review,
+or canon-approval receipts. Require a source-specific actor/review record before
+making those claims. Stored active/session/durable states are recorded lifecycle
+labels, not proof of mental retention or comprehension.
+
+Likewise `knowledge_claims` source_claim rows are sentence extraction candidates
+with fixed confidence 0.58; source presence and that score do not empirically
+validate the sentence. Article search ranking also supplies a generic Codex
+synthesis label and fixed score, not verified author identity. Raw sources and
+existing attribution history remain intact pending scoped owner reconciliation.
 
 ## Purpose
 
@@ -31355,6 +31453,8 @@ def write_flat_export_record(handle, export_format, section, row, columns, index
         if value in (None, ""):
             continue
         max_chars = 1200 if str(field).endswith("_json") else 1000
+        if field == "attribution_evidence_json":
+            max_chars = None
         flat_export_kv(handle, export_format, flat_export_field_label(field), flat_export_text(value, max_chars=max_chars))
     body_written = False
     for field, label in section.get("body_fields", []):
@@ -31408,7 +31508,17 @@ def write_flat_export_section(handle, con, section, options):
         flat_export_kv(handle, export_format, "Exported", f"{limit} of {total} records because limit={limit}")
         handle.write("\n")
     for exported, row in enumerate(con.execute(sql, params), start=1):
-        write_flat_export_record(handle, export_format, section, row, requested, exported, options)
+        record, record_columns, record_section = row, requested, section
+        if table == "information_attributions":
+            record = attribution_annotation_owner.decorate_records(con, [dict(row)])[0]
+            evidence = record.pop("attribution_evidence", {})
+            record["attribution_evidence_json"] = json.dumps(
+                {key: value for key, value in evidence.items() if key != "original"}, ensure_ascii=False
+            )
+            extra = ["attribution_display", "attribution_evidence_json"]
+            record_columns = [*requested, *extra]
+            record_section = {**section, "fields": [*section.get("fields", []), *extra]}
+        write_flat_export_record(handle, export_format, record_section, record, record_columns, exported, options)
     if exported == 0:
         handle.write("No records.\n\n")
     return {"id": section["id"], "label": section["label"], "table": table, "status": "exported", "total": total, "exported": exported}
@@ -31816,6 +31926,8 @@ def capability_contract():
 
 
 def capabilities_payload(con=None):
+    from context_packs import manifest as context_pack_manifest
+    from pilot_sources import manifest as pilot_manifest
     stats = None
     if con is not None and DB_PATH.exists():
         try:
@@ -31830,9 +31942,11 @@ def capabilities_payload(con=None):
         "version": APP_VERSION,
         "contract_version": CONTRACT_VERSION,
         "loopback_default": True,
+        "context_packs": context_pack_manifest(),
+        "pilot_sources": pilot_manifest(),
         "auth": {
             "mode": "local_loopback_unlocked",
-            "note": "No secrets or provider tokens are required for read APIs. Keep loopback bound to 127.0.0.1.",
+            "note": "Legacy read APIs are unlocked. New /v1/context-packs requires a private exact-namespace binding and bearer. Keep loopback bound to 127.0.0.1.",
         },
         "identity": {
             "node_id": APP_SLUG,
@@ -31894,6 +32008,9 @@ def smoke_step(name, fn):
     started = time.monotonic()
     try:
         data = fn()
+        # A malformed backend result must be an explicit failed step, not make
+        # the entire operational report unserializable (e.g. cyclic candidate data).
+        json.dumps(data, allow_nan=False)
         ok = bool(data.get("ok", True)) if isinstance(data, dict) else True
         error = data.get("error") if isinstance(data, dict) else None
         return {
@@ -34597,7 +34714,7 @@ def actor_directory_payload(con, q="", group="", role="", source_system="", limi
             dict(attr)
             for attr in con.execute(
                 """
-                SELECT target_type, target_id, role, relation, source_system, confidence,
+                SELECT attribution_id, target_type, target_id, role, relation, source_system, confidence,
                        evidence_text, created_at,
                        COALESCE(item_title, article_title, target_id) AS target_title,
                        item_medium, item_source_system, article_type
@@ -34609,6 +34726,7 @@ def actor_directory_payload(con, q="", group="", role="", source_system="", limi
                 (actor["actor_id"],),
             ).fetchall()
         ]
+        actor["recent_attributions"] = attribution_annotation_owner.decorate_records(con, actor["recent_attributions"])
         actor["memory_states"] = [
             dict(memory)
             for memory in con.execute(
@@ -35090,6 +35208,14 @@ class BrainHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
+        if path == "/v1/pilots/manifest":
+            from pilot_sources import manifest
+            return self.json_response(manifest())
+        if path.startswith("/v1/pilots/"):
+            return self.json_response({"error": "authenticated_post_required"}, 403)
+        if path == "/v1/context-packs/manifest":
+            from context_packs import manifest
+            return self.json_response(manifest())
         if path in {"/health", "/api/health", "/v1/health"}:
             deep = qs.get("deep", ["0"])[0] in {"1", "true", "yes"}
             con = connect(DB_PATH) if deep and DB_PATH.exists() else None
@@ -35738,7 +35864,10 @@ class BrainHandler(SimpleHTTPRequestHandler):
                     """,
                     (slug,),
                 ).fetchone()
-                self.json_response(dict(article) if article else {"error": "not found"}, 200 if article else 404)
+                payload = dict(article) if article else {"error": "not found"}
+                if article:
+                    payload["attribution_evidence"] = attribution_annotation_owner.effective_view(con, slug)
+                self.json_response(payload, 200 if article else 404)
             elif path == "/api/enrichment/jobs":
                 self.json_response(
                     {
@@ -35781,6 +35910,12 @@ class BrainHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path in {"/v1/pilots/session", "/v1/pilots/read"}:
+            from pilot_sources import http_request
+            return http_request(self)
+        if parsed.path == "/v1/context-packs":
+            from context_packs import http_request
+            return http_request(self, DB_PATH)
         if parsed.path in {"/api/sharpening/feedback", "/api/attribution/consume", "/api/attribution/create", "/api/attribution/memory"}:
             data = self.read_json()
             con = connect(DB_PATH)
@@ -36180,6 +36315,13 @@ def print_table(rows, fields):
 
 
 def main(argv=None):
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] == "pilot":
+        from pilot_sources import main as pilot_main
+        raise SystemExit(pilot_main(raw_args[1:], db_default=DB_PATH))
+    if raw_args and raw_args[0] == "context-pack":
+        from context_packs import main as context_pack_main
+        raise SystemExit(context_pack_main(raw_args[1:], db_default=DB_PATH))
     parser = argparse.ArgumentParser(description="Hapa Second Brain UI/API/CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     # Keep the optional evidence reader isolated from live API startup and DB migration.
@@ -36188,6 +36330,7 @@ def main(argv=None):
         skill_cli.register(sub)
         return skill_cli.run(parser.parse_args(argv))
     sub.add_parser("skill-turns", help="Find activity and open exact owner context locally")
+    sub.add_parser("pilot", help="Private human-owned source import, search, revisions and verification")
     sub.add_parser("build")
     sub.add_parser("index-v2")
     sub.add_parser("import-music")

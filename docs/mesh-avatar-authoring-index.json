@@ -1,0 +1,11 @@
+{
+  "contract": "hapa.protocol-index/v1",
+  "owner": "hapa-second-brain",
+  "documents": [
+    {
+      "slug": "hapa-second-brain-mesh-avatar-guide-v1",
+      "title": "Second Brain Mesh Avatar Authoring Discovery",
+      "path": "docs/MESH_AVATAR_AUTHORING.md"
+    }
+  ]
+}

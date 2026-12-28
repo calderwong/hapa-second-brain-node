@@ -1,5 +1,9 @@
 # Hapa Second Brain API
 
+Pilot sources use a separate owner-only route: `GET /v1/pilots/manifest`,
+first-party `POST /v1/pilots/session`, and protected `POST /v1/pilots/read`.
+See [the exact boundary](PILOT_SOURCES.md). Legacy APIs do not expose Pilot data.
+
 Default base URL:
 
 ```text
@@ -7,6 +11,10 @@ http://127.0.0.1:8767
 ```
 
 ## Protocol
+
+The [four-stage onboarding evidence feature](ONBOARDING_EVIDENCE.md) is currently
+owner CLI/module only; no new unauthenticated event API was added. Source-safe
+guide article: `/api/articles/hapa-onboarding-evidence-owner-v1` after indexing.
 
 ```bash
 curl http://127.0.0.1:8767/api/health
@@ -32,6 +40,9 @@ console.log(payload.agent_brief.summary);
 ## Core Reads
 
 The [human-turn lookup](HUMAN_TURN_SKILLS.md) has a local Python and CLI interface. It needs a trusted manifest, source custody and the exact full ID. Legacy neighboring-turn endpoints cannot resolve these handles. No personal payload endpoint is enabled by an activity export.
+Common agent entry: `/api/articles/hapa-shared-grounding-v1` then
+`/api/articles/hapa-agent-start-v1`. Protocol-awareness state is currently
+owner CLI/module only; no unauthenticated awareness HTTP route was added.
 
 - `GET /api/stats`
 - `GET /api/export/flat?format=markdown|text&limit=&max_text_chars=&full_text=0|1&include_relations=0|1&include_chunks=0|1&chunk_limit=`
@@ -86,3 +97,39 @@ Second Brain Card tables are authoring/derived source views, not immutable histo
 - `GET /api/lora-training`
 - `GET /api/provider-costs`
 - `GET /api/card-rates`
+# Additive context-pack review API
+
+Task-first operating protocols and the private prototype census use existing
+`/api/articles/{slug}` retrieval. See [scoped protocol catalog](PROTOCOL_CATALOG.md)
+for exact slugs, source revisions and the owner CLI write path. No new HTTP
+mutation endpoint or live-context activation is implied.
+
+`GET /v1/context-packs/manifest` and bearer-protected `POST /v1/context-packs`
+share the new read-only CLI/compiler. Disabled for private reads without an
+explicit operator access binding. See [contract and deployment limits](CONTEXT_PACKS.md).
+The running service must load new code before these new routes exist; legacy
+unlocked APIs are not retroactively secured by this addition.
+
+## Evidence limits — 2026-10-01
+
+The attribution seed assigns all wiki articles to `Calder.agents()` as created
+and Calder as curated from title/summary with fixed confidence values. Those are
+heuristic seeded labels, not individual authorship, endorsement, human review,
+or canon-approval receipts. Require a source-specific actor/review record before
+making those claims. Stored active/session/durable states are recorded lifecycle
+labels, not proof of mental retention or comprehension.
+
+Likewise `knowledge_claims` source_claim rows are sentence extraction candidates
+with fixed confidence 0.58; source presence and that score do not empirically
+validate the sentence. Article search ranking also supplies a generic Codex
+synthesis label and fixed score, not verified author identity. Raw sources and
+existing attribution history remain intact pending scoped owner reconciliation.
+
+Source: `second_brain.py` attribution seed, article rank-feature construction,
+and source-claim extraction. No broad attribution or ranking rebuild was run.
+
+Attribution annotation integration (2026-10-01): article GET includes original
+attributions plus optional correction/revocation evidence. Actor recent links and
+flat attribution export use the same effective labels. Reads never create the new
+tables. Recorded role totals are not verified-review totals. Owner apply/revoke is
+local CLI only; see [interface and exact live action](ATTRIBUTION_ANNOTATION_DRY_RUN_2026-10-01.md).
