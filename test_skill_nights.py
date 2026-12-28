@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 import contribution_refresh as intake
 import second_brain as brain
@@ -96,6 +97,25 @@ class Nights(unittest.TestCase):
         for end in ('-wal', '-shm'):
             Path(str(self.cfg['database'])+end).unlink()
         self.assertEqual(len(nights.edition(self.cfg).items), 0)
+
+    def test_the_counts_name_no_message(self):
+        import skill_purpose as purpose
+        import skill_study as study
+        self.record('one', [line('user', 'a', 'Please build the lamp from cobalt'), line('assistant', 'b', 'Lamp built'), queued('q', 'Thanks')])
+        nights.take(self.cfg, True)
+
+        def read(ed, target):
+            rows = {r: dict(ref=r, digest=v.digest, body=v.body_hash, window='0'*64, tags=['G1q.design'] if 'cobalt' in v.request else ['C2c.none'],
+                            context='0'*64, lane='amended', to=len(v.request), **{'from': 0}) for r, v in study.human_sources(ed).items()}
+            return {r: [x] for r, x in rows.items()}, rows
+        with patch.object(study, 'aligned', read), patch.object(nights, 'waiting', lambda *a: dict(windows=0)), patch.object(
+                purpose, 'aligned', lambda ed, t, spans=False: {} if spans else {r: [dict(window='0'*64, labels=[])] for r in study.human_sources(ed)}):
+            said = nights.count(self.cfg)
+        self.assertEqual((said['inputs'], said['conversations']), (2, 1))
+        raw = (self.cfg['target']/'counts.json').read_text()
+        self.assertEqual(json.loads(raw)['activity']['channels']['claude']['inputs'], 2)
+        for word in ('cobalt', 'Lamp built', 'Thanks', 'ai_turn:', 'ai_msg:'):
+            self.assertNotIn(word, raw)
 
     def test_a_hold_holds(self):
         (self.cfg['target']/'STOP').touch()
