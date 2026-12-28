@@ -34,7 +34,7 @@ A private file, mode 0600, in a private folder, mode 0700, outside version contr
 | `take_after` | Messages after this moment are taken in |
 | `sort_after` | Messages after this moment are sorted. It is where the last full edition ends, so no message is counted in both |
 
-A file named `STOP` in that folder holds everything.
+A file named `STOP` in that folder holds everything. Copies of the database belong somewhere else: the readings stop when the folder grows past its limit.
 
 ## Take a run back
 
