@@ -13,7 +13,7 @@ CLIENT_ACTORS = {
     'codex':('CDX','OpenAI Codex'),'chatgpt':('GPT','OpenAI ChatGPT'),
     'windsurf':('CAS','Windsurf Cascade'),'notebooklm':('NLM','Google NotebookLM'),
     'pi':('PI','Pi'),'bionic':('BIO','Bionic'),'hermes':('HER','Hermes Agents'),
-    'grok':('GRK','xAI Grok')
+    'grok':('GRK','xAI Grok'),'claude':('CLD','Anthropic Claude')
 }
 MODELS = {
     'bidi':'BIDI','research':'RSCH','text-davinci-002-render-sha':'D2R',
@@ -30,6 +30,7 @@ MODELS = {
 HARNESSES = {
     'codex':'CX','chatgpt':'CG','windsurf':'WS','notebooklm':'NL',
     'pi':'PI','bionic':'BI','hermes':'HM','grok':'GR',
+    'claude':'CC',
 }
 AGENTS = {
     'sol':'SOL','astra':'AST','luna':'LUN','ornith':'ORN','terra':'TER',
@@ -69,6 +70,10 @@ def model_code(name):
         if suffix and suffix not in AGENTS and not variant:
             variant = 'X'+key(name)[:3].upper()
         return 'G'+match[1]+(match[2] or '')+('O' if match[3] else '')+variant
+    # Claude names its line first and its version after it, sometimes with a date.
+    match = re.fullmatch(r'claude-(fable|opus|sonnet|haiku)-([0-9]{1,2})(?:-([0-9]))?(?:-[0-9]{8})?', name)
+    if match:
+        return 'C'+match[1][0].upper()+match[2]+(match[3] or '')
     if re.fullmatch(r'o[1-9](-mini)?', name):
         return name[:2].upper()+('M' if 'mini' in name else '')
     # Distinct stable short-surrogate codes for other exact recorded model IDs.

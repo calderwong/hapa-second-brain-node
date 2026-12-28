@@ -1,5 +1,7 @@
 # Find skills and reopen the turns behind them
 
+Messages written after the last full edition are read [every night](SKILL_NIGHTS.md).
+
 The unit of experience here is one identifiable human input. Earlier reports focused on pairs with assistant text. The two counts answer different questions. A request can be evidence of inquiry even if the export never captured an answer. A long answer or a second analysis of the same request adds no human activity.
 
 For a verified account generation, follow [the archive procedure](ACCOUNT_RECOVERY.md). The installed explorer accepts an exact current or retained identifier after `#turn/`. The command it generates reopens only the chosen evidence, with optional replies and prior readings. A stored request, a reported action and a verified output support different statements.

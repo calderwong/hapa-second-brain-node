@@ -155,3 +155,7 @@ Read [docs/HAPA_NODE.md](docs/HAPA_NODE.md) and [hapa-standard.json](hapa-standa
 ## Code and documentation always sync — 2026-12-25
 
 Push what you commit, at once. Code and documentation always sync to this repository's home on GitHub, public or private, and nobody asks Calder about it. Data that a running copy made follows `.hapa/sync.json`; without a rule it stays. Keys never go. Never force. The rule: [Code, documentation and data](https://github.com/calderwong/hapa/blob/main/docs/CODE_DOCS_AND_DATA.md).
+
+## Nightly intake and sorting
+
+`skill_nights.py` adds new Claude and Codex messages and sorts them on a local model. Read [docs/SKILL_NIGHTS.md](docs/SKILL_NIGHTS.md) before changing it. Every run keeps its number and can be taken back. After a change run `python -m unittest test_claude_inputs test_skill_nights` on Python 3.10 or newer.
