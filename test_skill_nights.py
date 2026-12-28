@@ -77,14 +77,62 @@ class Nights(unittest.TestCase):
 
     def test_a_reply_that_comes_later_completes_the_same_input(self):
         said = [line('user', 'a', 'Build the lamp')]
+        before = self.rows()
         self.record('one', said, age=5)
         first = nights.take(self.cfg, True)
-        self.assertEqual(first['by']['claude'], {'active': 1})
+        self.assertEqual(first['by']['claude'], {'unanswered': 1})
+        words = self.rows()
+        self.assertEqual([(v.request, v.paired) for v in nights.edition(self.cfg).items.values()], [('Build the lamp', False)])
+        # Still at it, with a first answer: nothing is written twice, and no half reply goes in.
+        self.record('one', said+[line('assistant', 'b', 'Lamp built')], age=5)
+        self.assertIsNone(nights.take(self.cfg, True)['run'])
+        self.assertEqual(self.rows(), words)
         self.record('one', said+[line('assistant', 'b', 'Lamp built')])
-        second = nights.take(self.cfg, True)
+        second = nights.take(self.cfg, True, now=lambda: time.time()+60)
         self.assertEqual(second['by']['claude']['lateReplies'], 1)
         ed = nights.edition(self.cfg)
         self.assertEqual([(v.request, v.complete) for v in ed.items.values()], [('Build the lamp', True)])
+        nights.back(self.cfg, second['run'], True)
+        # Of the conversation only the moment it was last seen stays, as after every run that is taken back.
+        now, seen = self.rows(), words.pop('ai_chat_threads')
+        self.assertEqual(len(now.pop('ai_chat_threads')), len(seen))
+        self.assertEqual(now, words)
+        with closing(sqlite3.connect(self.cfg['database'])) as c:
+            self.assertEqual(c.execute('select message_count,turn_count from ai_chat_threads').fetchall(), [(1, 0)])
+        nights.back(self.cfg, first['run'], True)
+        self.assertEqual(self.rows(), before)
+
+    def test_the_words_of_a_busy_conversation_do_not_wait(self):
+        self.record('one', [line('user', 'a', 'Build the lamp'), line('assistant', 'b', 'Lamp built'), queued('q', 'Build a boat'),
+                            queued('r', 'And a blimp')], age=5)
+        nights.take(self.cfg, True)
+        with closing(sqlite3.connect(self.cfg['database'])) as c:
+            said = [r[0] for r in c.execute("select content_text from ai_chat_messages where role='user' order by message_index")]
+        self.assertEqual(said, ['Build the lamp', 'Build a boat', 'And a blimp'])
+
+    def test_what_is_typed_in_a_conversation_the_app_opened_counts(self):
+        home = self.cfg['codex_home']
+        f = home/'sessions/rollout-t.jsonl'  # It ends with the id of the conversation.
+        text = lambda role, body: dict(type='response_item', timestamp='2026-01-02T00:00:00Z', payload=dict(
+            type='message', role=role, id=body[:3], content=[dict(type='input_text' if role != 'assistant' else 'output_text', text=body)]))
+        rows = [text('developer', 'Opened by a program'), text('user', 'Now a ring of iron'), text('assistant', 'A ring'),
+                dict(type='event_msg', timestamp='2026-01-02T00:00:01Z', payload=dict(type='task_complete'))]
+        f.write_text(''.join(json.dumps(r)+'\n' for r in rows))
+        os.utime(f, (time.time()-7200,)*2)
+        with closing(sqlite3.connect(home/'state_5.sqlite')) as c:
+            c.execute('insert into threads values(?,?,?,?,?)', ('t', 'cloud_threads.create', str(f), 1, 'vscode'))
+            c.commit()
+        before = self.rows()
+        done = nights.take(self.cfg, True)
+        self.assertEqual([v.request for v in nights.edition(self.cfg).items.values()], ['Now a ring of iron'])
+        nights.back(self.cfg, done['run'], True)
+        self.assertEqual(self.rows(), before)
+        # An earlier edition had set it aside: the same line is completed and not written a second time.
+        with patch.object(nights.cs, 'prompt_class', side_effect=lambda b, was=nights.cs.prompt_class: 'context' if b.startswith('Opened') else 'cloud_origin'):
+            nights.take(self.cfg, True)
+        self.assertEqual(len(nights.edition(self.cfg).items), 0)
+        self.assertTrue(nights.take(self.cfg, True)['run'])
+        self.assertEqual([v.request for v in nights.edition(self.cfg).items.values()], ['Now a ring of iron'])
 
     def test_whoever_only_reads_still_gets_in(self):
         self.record('one', [line('user', 'a', 'Build the lamp'), line('assistant', 'b', 'Lamp built')])

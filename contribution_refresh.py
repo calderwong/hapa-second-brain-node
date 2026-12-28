@@ -232,7 +232,8 @@ class Owner:
                 pair.disposition='unanswered'
         if old:
             # A previously pending prompt can acquire a reply. Keep both editions.
-            completing=(old['prompt_digest']==a[3] and old['disposition'] in ('active','unanswered')
+            # `cloud_origin` was set aside for how its conversation began, and may have been the person's after all.
+            completing=(old['prompt_digest']==a[3] and old['disposition'] in ('active','unanswered','cloud_origin')
                         and not old['turn_id'] and pair.disposition in HUMAN)
             if not completing:
                 changed=old['prompt_digest']!=a[3] or old['response_digest']!=a[8]

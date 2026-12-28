@@ -14,13 +14,18 @@ python skill_nights.py count --config PRIVATE/settings.json
 
 ## Whose words count
 
-Only what the record itself marks as written by the person. Tool results, notes of the app, summaries, helpers, messages between sessions and automatic lines are not inputs. Three cases are easy to get wrong:
+Only what the record itself marks as written by the person. Tool results, notes of the app, summaries, helpers, messages between sessions and automatic lines are not inputs. Four cases are easy to get wrong:
 
 - **Sent during a run.** Claude keeps a message that was typed while it was working as a queued attachment. It never appears a second time as an ordinary line, so a reader that only looks at ordinary lines loses it.
 - **Forks.** A fork begins with a copy of the earlier conversation. A copied message keeps its own id and the id of the session it was written in. It stays one input.
+- **Conversations the app opened.** One Codex conversation can open another. What the program wrote to open it is not kept under the role `user`. What a person types there later is, and counts like anywhere else. Until December 27, 2026 all of it was set aside as `cloud_origin`.
 - **Runs started by a command.** `codex exec` is how one agent starts another. Its first message was written by a program and is left out.
 
-A conversation that changed in the last half hour may still be answering. Its last message is held as `active` and completed by a later run.
+A conversation that changed in the last half hour may still be answering. The words of its last message go in at once, and the reply is added to the same input by a later run, when the conversation has been quiet for half an hour.
+
+## Messages without a Turn
+
+A Turn needs a reply. When somebody sends three messages while a run is going on, the reply that follows belongs to the last one. The first two are kept word for word in `ai_chat_messages`, and `contribution_occurrences` calls them `unanswered`. They count as inputs and are sorted like any other. So whoever wants to know what somebody said reads the messages with the role `user`, and not only `ai_chat_turns`. The search over Turns, `ai_turn_fts`, does not find them.
 
 ## Settings
 

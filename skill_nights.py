@@ -147,6 +147,19 @@ def after(stamp, limit):
     return bool(stamp) and stamp.replace('+00:00', 'Z')[:19] > limit[:19]
 
 
+def ahead(o, platform, tid, path, revision, origin, pair):
+    """Somebody may still be answering this one. Its words go in now, and a later run adds the reply to the same input.
+    A conversation that is never quiet would keep them waiting for days otherwise."""
+    words = cs.Pair(pair.user)
+    a = cs.compact(words)
+    native = str(a[0]) if platform == 'codex' else pair.user.key
+    old = o.versioned.get(intake.digest(json.dumps([platform, tid, native], separators=(',', ':'))))
+    if old and old['disposition'] not in ('active', 'cloud_origin'):
+        o.counts[platform]['waitsForItsReply'] += 1
+    else:
+        o.accept(platform, tid, path, revision, origin, words, a, native)
+
+
 def take(cfg, apply=False, now=time.time):
     """Add what is new. Every added row is written down under the number of the run."""
     began, state = time.monotonic(), load(cfg['target']/'cursors.json', {})
@@ -161,7 +174,8 @@ def take(cfg, apply=False, now=time.time):
         for session, r, pair in claude.collect(records, cfg['take_after']):
             last = pair is r.pairs[-1][1]
             if last and late[str(r.file)] and pair.disposition == 'input':
-                pair.disposition = 'active'
+                ahead(o, 'claude', session, r.file, r.digest, claude.ORIGIN, pair)
+                continue
             if pair.disposition == 'empty':
                 pair.disposition = 'attachmentOrEmpty'
             o.accept('claude', session, r.file, r.digest, claude.ORIGIN, pair)
@@ -183,14 +197,21 @@ def take(cfg, apply=False, now=time.time):
                 a = cs.compact(pair)
                 if a[10] == 'external_codex_apps_writing_block_edits':
                     pair.disposition = 'context'
-                if not pair.terminal and pair is pairs[-1] and now()-file.stat().st_mtime < claude.QUIET:
-                    pair.disposition = 'active'
+                if pair.disposition == 'cloud_origin':
+                    # The app opened the conversation. What a program wrote to open it is never kept as the person's,
+                    # so whatever stands there as the person's was typed by the person.
+                    pair.disposition = cs.prompt_class(pair.user.body)
+                    bad['typedInAnOpenedOne'] += 1
+                if pair.disposition in intake.HUMAN and not pair.terminal and pair is pairs[-1] and now()-file.stat().st_mtime < claude.QUIET:
+                    ahead(o, 'codex', tid, file, seen['digest'], 'codex_archive', pair)
+                    continue
                 o.accept('codex', tid, file, seen['digest'], 'codex_archive', pair, a, str(a[0]))
             o.finish_unit()
         run = None
         if apply:
             touched = [k for k in o.seen if k not in known or
-                       c.execute('select utc from contribution_occurrences where event_key=?', (k,)).fetchone()[0] != o.versioned[k]['utc']]
+                       tuple(c.execute('select utc,disposition,turn_id from contribution_occurrences where event_key=?', (k,)).fetchone())
+                       != tuple(o.versioned[k][x] for x in ('utc', 'disposition', 'turn_id'))]
             added = [r[0] for r in c.execute("select turn_id from contribution_occurrences where turn_id is not null and event_key in (%s)"
                                              % ','.join('?'*len(touched)), touched)] if touched else []
             findable(c, added)
